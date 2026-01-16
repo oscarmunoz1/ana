@@ -1,0 +1,212 @@
+{
+  "name": "Ana - Lead Export",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "workflow-trigger",
+      "name": "When Called by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Validate lead data and check consent\nconst input = $input.first().json;\n\n// Required fields\nconst required = ['whatsappNumber', 'companyName', 'programInterest'];\nconst missing = required.filter(f => !input[f]);\n\nif (missing.length > 0) {\n  throw new Error(`Missing required fields: ${missing.join(', ')}`);\n}\n\n// Check consent flag\nif (!input.consentGiven) {\n  throw new Error('User consent not provided');\n}\n\nreturn {\n  ...input,\n  validatedAt: new Date().toISOString()\n};"
+      },
+      "id": "validate-consent",
+      "name": "Validate Consent",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Anonymize sensitive data\nconst data = $input.first().json;\n\n// Mask RUT (keep first 2 and last 2 digits visible)\nfunction maskRut(rut) {\n  if (!rut || rut.length < 6) return rut;\n  const clean = rut.replace(/[^0-9]/g, '');\n  return clean.slice(0, 2) + '*'.repeat(clean.length - 4) + clean.slice(-2);\n}\n\n// Mask phone number (keep country code and last 4 digits)\nfunction maskPhone(phone) {\n  if (!phone || phone.length < 8) return phone;\n  const clean = phone.replace(/[^0-9+]/g, '');\n  if (clean.startsWith('+598')) {\n    return '+598****' + clean.slice(-4);\n  }\n  return clean.slice(0, 4) + '****' + clean.slice(-4);\n}\n\nreturn {\n  // Anonymized for internal logs\n  anonymized: {\n    rut: maskRut(data.rut),\n    phone: maskPhone(data.whatsappNumber)\n  },\n  // Full data for ANDE (encrypted in transit)\n  fullData: {\n    companyName: data.companyName,\n    rut: data.rut,\n    contactName: data.contactName,\n    email: data.email,\n    phone: data.whatsappNumber,\n    departamento: data.departamento,\n    rubro: data.rubro,\n    empleados: data.empleados,\n    programInterest: data.programInterest,\n    matchScore: data.matchScore,\n    notes: data.notes || '',\n    consentGiven: true,\n    consentTimestamp: data.validatedAt\n  },\n  leadId: `LEAD-${Date.now()}`\n};"
+      },
+      "id": "anonymize-data",
+      "name": "Anonymize Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [650, 300]
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "application": "{{ $env.AIRTABLE_BASE_ID }}",
+        "table": "Leads",
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "LeadId": "={{ $json.leadId }}",
+            "CompanyName": "={{ $json.fullData.companyName }}",
+            "RUT": "={{ $json.anonymized.rut }}",
+            "Phone": "={{ $json.anonymized.phone }}",
+            "Departamento": "={{ $json.fullData.departamento }}",
+            "Rubro": "={{ $json.fullData.rubro }}",
+            "ProgramInterest": "={{ $json.fullData.programInterest }}",
+            "MatchScore": "={{ $json.fullData.matchScore }}",
+            "Status": "pending",
+            "ConsentTimestamp": "={{ $json.fullData.consentTimestamp }}",
+            "Created": "={{ new Date().toISOString() }}"
+          }
+        }
+      },
+      "id": "log-lead",
+      "name": "Log Lead (Anonymized)",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2,
+      "position": [850, 300],
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "airtable-creds",
+          "name": "Airtable Token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fromEmail": "ana@yourdomain.com",
+        "toEmail": "={{ $env.ANDE_EMAIL }}",
+        "subject": "=Nuevo Lead: {{ $json.fullData.companyName }} - {{ $json.fullData.programInterest }}",
+        "emailType": "html",
+        "message": "=<html>\n<head>\n  <style>\n    body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }\n    .header { background: #0066cc; color: white; padding: 20px; }\n    .content { padding: 20px; }\n    .field { margin: 10px 0; }\n    .label { font-weight: bold; color: #666; }\n    .value { margin-left: 10px; }\n    .highlight { background: #e6f3ff; padding: 15px; border-radius: 8px; margin: 20px 0; }\n    .footer { background: #f5f5f5; padding: 15px; font-size: 0.9em; color: #666; }\n  </style>\n</head>\n<body>\n  <div class=\"header\">\n    <h1>🎯 Nuevo Lead de Ana</h1>\n    <p>ID: {{ $json.leadId }}</p>\n  </div>\n  \n  <div class=\"content\">\n    <h2>Información de la Empresa</h2>\n    \n    <div class=\"field\">\n      <span class=\"label\">Empresa:</span>\n      <span class=\"value\">{{ $json.fullData.companyName }}</span>\n    </div>\n    \n    <div class=\"field\">\n      <span class=\"label\">RUT:</span>\n      <span class=\"value\">{{ $json.fullData.rut }}</span>\n    </div>\n    \n    <div class=\"field\">\n      <span class=\"label\">Contacto:</span>\n      <span class=\"value\">{{ $json.fullData.contactName || 'No especificado' }}</span>\n    </div>\n    \n    <div class=\"field\">\n      <span class=\"label\">Email:</span>\n      <span class=\"value\">{{ $json.fullData.email || 'No especificado' }}</span>\n    </div>\n    \n    <div class=\"field\">\n      <span class=\"label\">Teléfono:</span>\n      <span class=\"value\">{{ $json.fullData.phone }}</span>\n    </div>\n    \n    <div class=\"field\">\n      <span class=\"label\">Departamento:</span>\n      <span class=\"value\">{{ $json.fullData.departamento || 'No especificado' }}</span>\n    </div>\n    \n    <div class=\"field\">\n      <span class=\"label\">Rubro:</span>\n      <span class=\"value\">{{ $json.fullData.rubro || 'No especificado' }}</span>\n    </div>\n    \n    <div class=\"field\">\n      <span class=\"label\">Empleados:</span>\n      <span class=\"value\">{{ $json.fullData.empleados || 'No especificado' }}</span>\n    </div>\n    \n    <div class=\"highlight\">\n      <h3>Programa de Interés</h3>\n      <p><strong>{{ $json.fullData.programInterest }}</strong></p>\n      <p>Puntuación de compatibilidad: <strong>{{ $json.fullData.matchScore }}%</strong></p>\n    </div>\n    \n    <div class=\"field\">\n      <span class=\"label\">Notas adicionales:</span>\n      <p>{{ $json.fullData.notes || 'Sin notas' }}</p>\n    </div>\n  </div>\n  \n  <div class=\"footer\">\n    <p>✅ El usuario dio su consentimiento para compartir estos datos el {{ $json.fullData.consentTimestamp }}</p>\n    <p>Este lead fue generado automáticamente por Ana, el asistente de ANDE.</p>\n  </div>\n</body>\n</html>",
+        "options": {}
+      },
+      "id": "send-email",
+      "name": "Send to ANDE",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [1050, 300],
+      "credentials": {
+        "smtp": {
+          "id": "smtp-creds",
+          "name": "SMTP"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "application": "{{ $env.AIRTABLE_BASE_ID }}",
+        "table": "Leads",
+        "id": "={{ $('Log Lead (Anonymized)').first().json.id }}",
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Status": "sent",
+            "SentAt": "={{ new Date().toISOString() }}"
+          }
+        }
+      },
+      "id": "update-status",
+      "name": "Update Lead Status",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2,
+      "position": [1250, 300],
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "airtable-creds",
+          "name": "Airtable Token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Return success response\nreturn {\n  success: true,\n  leadId: $('Anonymize Data').first().json.leadId,\n  sentAt: new Date().toISOString(),\n  message: 'Lead enviado exitosamente a ANDE. Te van a contactar pronto.'\n};"
+      },
+      "id": "format-output",
+      "name": "Format Output",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1450, 300]
+    }
+  ],
+  "connections": {
+    "When Called by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Validate Consent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Consent": {
+      "main": [
+        [
+          {
+            "node": "Anonymize Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anonymize Data": {
+      "main": [
+        [
+          {
+            "node": "Log Lead (Anonymized)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Lead (Anonymized)": {
+      "main": [
+        [
+          {
+            "node": "Send to ANDE",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send to ANDE": {
+      "main": [
+        [
+          {
+            "node": "Update Lead Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Lead Status": {
+      "main": [
+        [
+          {
+            "node": "Format Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": {
+    "templateId": "ana-lead-export",
+    "templateVersion": "1.0.0"
+  },
+  "tags": [
+    {
+      "name": "Ana",
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+    },
+    {
+      "name": "Leads",
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+    }
+  ]
+}

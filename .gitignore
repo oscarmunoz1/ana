@@ -1,0 +1,50 @@
+# Dependencies
+node_modules/
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# Build outputs
+dist/
+build/
+*.js.map
+
+# Data files (PDFs, generated datasets)
+data/*.pdf
+data/*.jsonl
+data/output/
+
+# Logs
+*.log
+logs/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+.claude/
+
+# n8n local data (credentials, execution data)
+.n8n/
+
+# Docker volumes (if mounted locally)
+postgres_data/
+n8n_data/
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+
+# Test coverage
+coverage/
+
+# TypeScript cache
+*.tsbuildinfo

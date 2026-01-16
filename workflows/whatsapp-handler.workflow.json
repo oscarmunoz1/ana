@@ -1,0 +1,460 @@
+{
+  "name": "Ana - WhatsApp Handler",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "whatsapp-webhook",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-trigger",
+      "name": "Twilio Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [250, 300],
+      "webhookId": "ana-whatsapp"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse incoming Twilio webhook data\nconst body = $input.first().json.body;\n\nconst message = {\n  messageSid: body.MessageSid || '',\n  from: body.From || '',\n  body: body.Body || '',\n  numMedia: parseInt(body.NumMedia || '0', 10),\n  mediaUrls: [],\n  mediaContentTypes: [],\n  profileName: body.ProfileName || 'Usuario'\n};\n\n// Extract media URLs if present\nfor (let i = 0; i < message.numMedia; i++) {\n  if (body[`MediaUrl${i}`]) message.mediaUrls.push(body[`MediaUrl${i}`]);\n  if (body[`MediaContentType${i}`]) message.mediaContentTypes.push(body[`MediaContentType${i}`]);\n}\n\n// Detect message type\nlet messageType = 'text';\nif (message.mediaContentTypes.some(t => t.startsWith('audio/'))) {\n  messageType = 'voice';\n} else if (message.mediaContentTypes.some(t => t.startsWith('image/'))) {\n  messageType = 'image';\n} else if (message.mediaContentTypes.some(t => t === 'application/pdf')) {\n  messageType = 'pdf';\n}\n\nreturn {\n  ...message,\n  messageType,\n  phoneNumber: message.from.replace('whatsapp:', ''),\n  timestamp: new Date().toISOString()\n};"
+      },
+      "id": "parse-message",
+      "name": "Parse Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "voice-condition",
+              "leftValue": "={{ $json.messageType }}",
+              "rightValue": "voice",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "is-voice",
+      "name": "Is Voice Message?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [650, 300]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.mediaUrls[0] }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "options": {}
+      },
+      "id": "download-audio",
+      "name": "Download Audio",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [850, 200],
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "twilio-auth",
+          "name": "Twilio Basic Auth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "audio",
+        "operation": "transcribe",
+        "binaryPropertyName": "data",
+        "options": {
+          "language": "es"
+        }
+      },
+      "id": "whisper-transcribe",
+      "name": "Transcribe with Whisper",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1,
+      "position": [1050, 200],
+      "credentials": {
+        "openAiApi": {
+          "id": "openai-creds",
+          "name": "OpenAI API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Merge transcribed text with original message data\nconst originalMessage = $('Parse Message').first().json;\nconst transcription = $input.first().json.text || '';\n\nreturn {\n  ...originalMessage,\n  body: transcription,\n  originalMessageType: 'voice',\n  wasTranscribed: true\n};"
+      },
+      "id": "merge-transcription",
+      "name": "Merge Transcription",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1250, 200]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "mergeByFields": {
+          "values": []
+        },
+        "options": {}
+      },
+      "id": "merge-paths",
+      "name": "Merge Paths",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [1450, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Extract user intent from message\nconst message = $input.first().json;\nconst text = message.body.toLowerCase();\n\nlet intent = 'general_question';\nlet entities = {};\n\n// Greeting detection\nif (/^(hola|buenas|buen día|buenos días|hey|bo)/.test(text)) {\n  intent = 'greeting';\n}\n// Program search\nelse if (/(programa|apoyo|ayuda|subsidio|beneficio)/.test(text)) {\n  intent = 'program_search';\n}\n// Requirements query\nelse if (/(requisito|condición|necesito|califico|puedo postular)/.test(text)) {\n  intent = 'requirements_query';\n}\n// Company profile\nelse if (/(empresa|pyme|negocio|rubro|empleados|departamento)/.test(text)) {\n  intent = 'company_profile';\n}\n// Comparison request\nelse if (/(comparar|comparación|diferencia|cuál es mejor|opciones)/.test(text)) {\n  intent = 'comparison_request';\n}\n// Contact ANDE\nelse if (/(contactar|hablar|humano|asesor|llamar)/.test(text)) {\n  intent = 'contact_ande';\n}\n\n// Extract entities\nconst rubroMatch = text.match(/(alimento|tecnología|agro|manufactura|servicio|comercio)/i);\nif (rubroMatch) entities.rubro = rubroMatch[1];\n\nconst deptMatch = text.match(/(montevideo|canelones|maldonado|salto|paysandú|interior)/i);\nif (deptMatch) entities.departamento = deptMatch[1];\n\nconst empleadosMatch = text.match(/(\\d+)\\s*empleado/i);\nif (empleadosMatch) entities.empleados = parseInt(empleadosMatch[1], 10);\n\nreturn {\n  ...message,\n  intent,\n  entities,\n  processedAt: new Date().toISOString()\n};"
+      },
+      "id": "extract-intent",
+      "name": "Extract Intent",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1650, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "search-condition",
+              "leftValue": "={{ $json.intent }}",
+              "rightValue": "program_search",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "requirements-condition",
+              "leftValue": "={{ $json.intent }}",
+              "rightValue": "requirements_query",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "id": "needs-rag",
+      "name": "Needs RAG Search?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1850, 300]
+    },
+    {
+      "parameters": {
+        "workflowId": "rag-match-workflow",
+        "options": {}
+      },
+      "id": "call-rag",
+      "name": "Call RAG Match",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1,
+      "position": [2050, 200]
+    },
+    {
+      "parameters": {
+        "resource": "chat",
+        "model": "gpt-4o-mini",
+        "messages": {
+          "values": [
+            {
+              "content": "Sos Ana, una asistente virtual amigable que ayuda a PyMEs uruguayas a encontrar programas de apoyo de ANDE.\n\nUsá vos en lugar de tú. Sé cálida y cercana. Usá expresiones uruguayas como bárbaro, dale, ta.\n\nContexto de programas:\n{{ $json.ragContext || 'No hay contexto específico disponible.' }}\n\nIntención del usuario: {{ $json.intent }}\nEntidades detectadas: {{ JSON.stringify($json.entities) }}"
+            },
+            {
+              "content": "={{ $json.body }}",
+              "role": "user"
+            }
+          ]
+        },
+        "options": {
+          "maxTokens": 500,
+          "temperature": 0.8
+        }
+      },
+      "id": "generate-response",
+      "name": "Generate Response",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1,
+      "position": [2250, 300],
+      "credentials": {
+        "openAiApi": {
+          "id": "openai-creds",
+          "name": "OpenAI API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "from": "={{ $env.TWILIO_WHATSAPP_NUMBER }}",
+        "to": "={{ $('Parse Message').first().json.from }}",
+        "message": "={{ $json.message.content }}"
+      },
+      "id": "send-whatsapp",
+      "name": "Send WhatsApp Response",
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [2450, 300],
+      "credentials": {
+        "twilioApi": {
+          "id": "twilio-creds",
+          "name": "Twilio API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "application": "{{ $env.AIRTABLE_BASE_ID }}",
+        "table": "Conversations",
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "WhatsApp": "={{ $('Parse Message').first().json.from }}",
+            "UserMessage": "={{ $('Parse Message').first().json.body }}",
+            "AssistantMessage": "={{ $('Generate Response').first().json.message.content }}",
+            "Intent": "={{ $('Extract Intent').first().json.intent }}",
+            "Created": "={{ new Date().toISOString() }}"
+          }
+        }
+      },
+      "id": "log-conversation",
+      "name": "Log to Airtable",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2,
+      "position": [2650, 300],
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "airtable-creds",
+          "name": "Airtable Token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Response></Response>",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/xml"
+              }
+            ]
+          }
+        }
+      },
+      "id": "respond-webhook",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [2850, 300]
+    }
+  ],
+  "connections": {
+    "Twilio Webhook": {
+      "main": [
+        [
+          {
+            "node": "Parse Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Message": {
+      "main": [
+        [
+          {
+            "node": "Is Voice Message?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Voice Message?": {
+      "main": [
+        [
+          {
+            "node": "Download Audio",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Merge Paths",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Download Audio": {
+      "main": [
+        [
+          {
+            "node": "Transcribe with Whisper",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transcribe with Whisper": {
+      "main": [
+        [
+          {
+            "node": "Merge Transcription",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Transcription": {
+      "main": [
+        [
+          {
+            "node": "Merge Paths",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Paths": {
+      "main": [
+        [
+          {
+            "node": "Extract Intent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Intent": {
+      "main": [
+        [
+          {
+            "node": "Needs RAG Search?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs RAG Search?": {
+      "main": [
+        [
+          {
+            "node": "Call RAG Match",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Generate Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call RAG Match": {
+      "main": [
+        [
+          {
+            "node": "Generate Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Response": {
+      "main": [
+        [
+          {
+            "node": "Send WhatsApp Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send WhatsApp Response": {
+      "main": [
+        [
+          {
+            "node": "Log to Airtable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log to Airtable": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": {
+    "templateId": "ana-whatsapp-handler",
+    "templateVersion": "1.0.0"
+  },
+  "tags": [
+    {
+      "name": "Ana",
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+    },
+    {
+      "name": "WhatsApp",
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+    }
+  ]
+}

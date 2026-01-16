@@ -1,0 +1,163 @@
+{
+  "name": "Ana - PDF Generation",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "workflow-trigger",
+      "name": "When Called by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Prepare data for PDF generation\nconst input = $input.first().json;\nconst matches = input.matches || [];\nconst companyName = input.companyName || 'PyME';\n\nif (matches.length === 0) {\n  throw new Error('No programs to compare');\n}\n\n// Format data for comparison table\nconst programs = matches.slice(0, 5).map((m, i) => ({\n  rank: i + 1,\n  nombre: m.programa || m.Programa,\n  score: m.matchScore || m.score,\n  objetivos: (m.objetivos || m.Objetivos || '').substring(0, 200),\n  beneficios: (m.beneficios || m.Beneficios || []).slice(0, 3),\n  requisitos: (m.requisitos || m.Requisitos || []).slice(0, 3),\n  ventana: `${m.ventanaInicio || m['Ventana Inicio'] || 'N/A'} - ${m.ventanaFin || m['Ventana Fin'] || 'N/A'}`\n}));\n\nreturn {\n  programs,\n  companyName,\n  generatedAt: new Date().toISOString(),\n  totalPrograms: programs.length\n};"
+      },
+      "id": "prepare-data",
+      "name": "Prepare Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Generate PDF using jsPDF\n// Note: In production, use a dedicated PDF service or n8n Code node with jsPDF\n\nconst data = $input.first().json;\nconst programs = data.programs;\n\n// Build HTML content for conversion\nconst html = `\n<!DOCTYPE html>\n<html>\n<head>\n  <meta charset=\"UTF-8\">\n  <style>\n    body { font-family: Arial, sans-serif; margin: 40px; color: #333; }\n    h1 { color: #0066cc; border-bottom: 2px solid #0066cc; padding-bottom: 10px; }\n    h2 { color: #444; margin-top: 30px; }\n    .program { border: 1px solid #ddd; padding: 20px; margin: 20px 0; border-radius: 8px; }\n    .program-header { display: flex; justify-content: space-between; align-items: center; }\n    .rank { background: #0066cc; color: white; padding: 5px 15px; border-radius: 20px; font-weight: bold; }\n    .score { color: #0066cc; font-size: 1.2em; font-weight: bold; }\n    .section { margin: 15px 0; }\n    .section-title { font-weight: bold; color: #666; }\n    .list { margin: 5px 0; padding-left: 20px; }\n    .list li { margin: 5px 0; }\n    .ventana { background: #f5f5f5; padding: 10px; border-radius: 4px; margin-top: 10px; }\n    .footer { margin-top: 40px; padding-top: 20px; border-top: 1px solid #ddd; font-size: 0.9em; color: #666; }\n  </style>\n</head>\n<body>\n  <h1>🎯 Comparación de Programas ANDE</h1>\n  <p>Recomendaciones personalizadas para: <strong>${data.companyName}</strong></p>\n  <p>Generado: ${new Date(data.generatedAt).toLocaleDateString('es-UY')}</p>\n  \n  <h2>Programas Recomendados (${programs.length})</h2>\n  \n  ${programs.map(p => `\n  <div class=\"program\">\n    <div class=\"program-header\">\n      <span class=\"rank\">#${p.rank}</span>\n      <span class=\"score\">${p.score}% compatible</span>\n    </div>\n    <h3>${p.nombre}</h3>\n    \n    <div class=\"section\">\n      <span class=\"section-title\">Objetivos:</span>\n      <p>${p.objetivos}...</p>\n    </div>\n    \n    <div class=\"section\">\n      <span class=\"section-title\">Beneficios:</span>\n      <ul class=\"list\">\n        ${p.beneficios.map(b => `<li>✅ ${b}</li>`).join('')}\n      </ul>\n    </div>\n    \n    <div class=\"section\">\n      <span class=\"section-title\">Requisitos principales:</span>\n      <ul class=\"list\">\n        ${p.requisitos.map(r => `<li>📋 ${r}</li>`).join('')}\n      </ul>\n    </div>\n    \n    <div class=\"ventana\">\n      📅 <strong>Ventana de postulación:</strong> ${p.ventana}\n    </div>\n  </div>\n  `).join('')}\n  \n  <div class=\"footer\">\n    <p>Este documento fue generado automáticamente por Ana, tu asistente de ANDE.</p>\n    <p>Para más información, contactá a ANDE: www.ande.org.uy</p>\n  </div>\n</body>\n</html>\n`;\n\nreturn {\n  html,\n  filename: `comparacion-programas-${Date.now()}.pdf`,\n  ...data\n};"
+      },
+      "id": "generate-html",
+      "name": "Generate HTML",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [650, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.html2pdf.app/v1/generate",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"html\": {{ JSON.stringify($json.html) }},\n  \"apiKey\": \"{{ $env.HTML2PDF_API_KEY }}\",\n  \"options\": {\n    \"format\": \"A4\",\n    \"margin\": {\n      \"top\": \"20mm\",\n      \"bottom\": \"20mm\",\n      \"left\": \"15mm\",\n      \"right\": \"15mm\"\n    }\n  }\n}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "id": "convert-to-pdf",
+      "name": "Convert to PDF",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [850, 300]
+    },
+    {
+      "parameters": {
+        "operation": "upload",
+        "binaryPropertyName": "data",
+        "options": {
+          "acl": "public-read"
+        }
+      },
+      "id": "upload-s3",
+      "name": "Upload to Storage",
+      "type": "n8n-nodes-base.s3",
+      "typeVersion": 1,
+      "position": [1050, 300],
+      "credentials": {
+        "s3": {
+          "id": "s3-creds",
+          "name": "AWS S3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Return the PDF URL\nconst uploadResult = $input.first().json;\nconst originalData = $('Prepare Data').first().json;\n\nreturn {\n  success: true,\n  pdfUrl: uploadResult.url || uploadResult.Location,\n  filename: $('Generate HTML').first().json.filename,\n  companyName: originalData.companyName,\n  programsCompared: originalData.totalPrograms,\n  generatedAt: originalData.generatedAt\n};"
+      },
+      "id": "format-output",
+      "name": "Format Output",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1250, 300]
+    }
+  ],
+  "connections": {
+    "When Called by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Prepare Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Data": {
+      "main": [
+        [
+          {
+            "node": "Generate HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate HTML": {
+      "main": [
+        [
+          {
+            "node": "Convert to PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convert to PDF": {
+      "main": [
+        [
+          {
+            "node": "Upload to Storage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload to Storage": {
+      "main": [
+        [
+          {
+            "node": "Format Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": {
+    "templateId": "ana-pdf-generation",
+    "templateVersion": "1.0.0"
+  },
+  "tags": [
+    {
+      "name": "Ana",
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+    },
+    {
+      "name": "PDF",
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+    }
+  ]
+}

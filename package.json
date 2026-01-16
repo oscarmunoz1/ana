@@ -1,0 +1,46 @@
+{
+  "name": "ana-project",
+  "version": "1.0.0",
+  "description": "Ana - AI assistant for Uruguayan SMEs to discover ANDE support programs",
+  "type": "module",
+  "main": "scripts/index.ts",
+  "scripts": {
+    "pdf:ingest": "tsx scripts/pdf-ingestion.ts",
+    "vector:sync": "tsx scripts/vector-store.ts",
+    "airtable:sync": "tsx scripts/airtable-sync.ts",
+    "finetune:generate": "tsx scripts/fine-tune-generator.ts",
+    "dev": "docker-compose up -d",
+    "dev:stop": "docker-compose down",
+    "dev:logs": "docker-compose logs -f n8n",
+    "typecheck": "tsc --noEmit",
+    "lint": "echo 'Add eslint if needed'"
+  },
+  "keywords": [
+    "chatbot",
+    "whatsapp",
+    "rag",
+    "ande",
+    "uruguay",
+    "sme",
+    "ai"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "@pinecone-database/pinecone": "^3.0.0",
+    "airtable": "^0.12.2",
+    "jspdf": "^2.5.1",
+    "openai": "^4.70.0",
+    "twilio": "^5.3.0",
+    "unpdf": "^0.11.0",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/node": "^20.17.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

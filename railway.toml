@@ -1,0 +1,60 @@
+# Railway Configuration for Ana Project
+# Deploy n8n with PostgreSQL on Railway's free tier
+# https://railway.app
+
+[build]
+# Use nixpacks for automatic detection
+builder = "nixpacks"
+
+[deploy]
+# Health check
+healthcheckPath = "/healthz"
+healthcheckTimeout = 300
+
+# Start command (Railway will auto-detect n8n)
+startCommand = "n8n start"
+
+# Number of replicas
+numReplicas = 1
+
+# Restart policy
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 3
+
+[service]
+# Internal port
+internalPort = 5678
+
+[env]
+# n8n Configuration
+N8N_PORT = "5678"
+N8N_PROTOCOL = "https"
+N8N_BASIC_AUTH_ACTIVE = "true"
+EXECUTIONS_DATA_PRUNE = "true"
+EXECUTIONS_DATA_MAX_AGE = "168"
+GENERIC_TIMEZONE = "America/Montevideo"
+TZ = "America/Montevideo"
+NODE_ENV = "production"
+
+# Database (Railway provides PostgreSQL via plugin)
+DB_TYPE = "postgresdb"
+
+# Note: The following variables should be set in Railway dashboard:
+# - N8N_HOST (your Railway app URL)
+# - N8N_BASIC_AUTH_USER
+# - N8N_BASIC_AUTH_PASSWORD
+# - DB_POSTGRESDB_HOST (from Railway PostgreSQL plugin)
+# - DB_POSTGRESDB_PORT
+# - DB_POSTGRESDB_DATABASE
+# - DB_POSTGRESDB_USER
+# - DB_POSTGRESDB_PASSWORD
+# - OPENAI_API_KEY
+# - TWILIO_ACCOUNT_SID
+# - TWILIO_AUTH_TOKEN
+# - TWILIO_WHATSAPP_NUMBER
+# - AIRTABLE_API_KEY
+# - AIRTABLE_BASE_ID
+# - PINECONE_API_KEY
+# - PINECONE_INDEX_NAME
+# - PINECONE_ENVIRONMENT
+# - ANDE_EMAIL

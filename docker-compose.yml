@@ -1,0 +1,101 @@
+version: '3.8'
+
+# Ana Project - Local Development Environment
+# Usage: docker-compose up -d
+
+services:
+  # PostgreSQL Database for n8n persistence
+  postgres:
+    image: postgres:16-alpine
+    container_name: ana-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_POSTGRESDB_USER:-n8n_user}
+      POSTGRES_PASSWORD: ${DB_POSTGRESDB_PASSWORD:-n8n_password}
+      POSTGRES_DB: ${DB_POSTGRESDB_DATABASE:-n8n_ana}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_POSTGRESDB_USER:-n8n_user}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - ana-network
+
+  # n8n Workflow Automation
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: ana-n8n
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      # Database Configuration
+      DB_TYPE: postgresdb
+      DB_POSTGRESDB_HOST: postgres
+      DB_POSTGRESDB_PORT: 5432
+      DB_POSTGRESDB_DATABASE: ${DB_POSTGRESDB_DATABASE:-n8n_ana}
+      DB_POSTGRESDB_USER: ${DB_POSTGRESDB_USER:-n8n_user}
+      DB_POSTGRESDB_PASSWORD: ${DB_POSTGRESDB_PASSWORD:-n8n_password}
+
+      # n8n Configuration
+      N8N_HOST: ${N8N_HOST:-localhost}
+      N8N_PORT: 5678
+      N8N_PROTOCOL: ${N8N_PROTOCOL:-http}
+      WEBHOOK_URL: ${N8N_WEBHOOK_URL:-http://localhost:5678}
+
+      # Security
+      N8N_BASIC_AUTH_ACTIVE: "true"
+      N8N_BASIC_AUTH_USER: ${N8N_BASIC_AUTH_USER:-admin}
+      N8N_BASIC_AUTH_PASSWORD: ${N8N_BASIC_AUTH_PASSWORD:-admin}
+
+      # Timezone
+      GENERIC_TIMEZONE: America/Montevideo
+      TZ: America/Montevideo
+
+      # Node.js Settings
+      NODE_ENV: production
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_MAX_AGE: 168
+
+      # External Services (passed through for workflows)
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_WHATSAPP_NUMBER: ${TWILIO_WHATSAPP_NUMBER:-}
+      AIRTABLE_API_KEY: ${AIRTABLE_API_KEY:-}
+      AIRTABLE_BASE_ID: ${AIRTABLE_BASE_ID:-}
+      PINECONE_API_KEY: ${PINECONE_API_KEY:-}
+      PINECONE_INDEX_NAME: ${PINECONE_INDEX_NAME:-ana-programs}
+      PINECONE_ENVIRONMENT: ${PINECONE_ENVIRONMENT:-}
+      ANDE_EMAIL: ${ANDE_EMAIL:-}
+    volumes:
+      # n8n data persistence
+      - n8n_data:/home/node/.n8n
+      # Mount local scripts for Execute Command node
+      - ./scripts:/app/scripts:ro
+      # Mount data folder for PDF processing
+      - ./data:/app/data
+    ports:
+      - "5678:5678"
+    networks:
+      - ana-network
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:5678/healthz"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  postgres_data:
+    driver: local
+  n8n_data:
+    driver: local
+
+networks:
+  ana-network:
+    driver: bridge
