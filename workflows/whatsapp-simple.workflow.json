@@ -1,0 +1,125 @@
+{
+  "name": "Ana - WhatsApp Simple",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "whatsapp-simple",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [250, 300],
+      "webhookId": "whatsapp-simple"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse Twilio message\nconst body = $input.first().json.body;\nconst message = body.Body || body.message || 'busco programas de apoyo';\nconst from = body.From || 'whatsapp:+59899000000';\n\n// Simple intent detection\nconst text = message.toLowerCase();\nlet intent = 'program_search';\nlet entities = {};\n\nif (/^(hola|buenas|hey)/.test(text)) {\n  intent = 'greeting';\n}\n\n// Detect problems\nconst problemKeywords = {\n  'financiar': 'FINANCIAMIENTO',\n  'financiamiento': 'FINANCIAMIENTO',\n  'digital': 'DIGITALIZACION',\n  'capacitar': 'CAPACITACION'\n};\n\nconst problems = [];\nfor (const [keyword, problem] of Object.entries(problemKeywords)) {\n  if (text.includes(keyword)) problems.push(problem);\n}\nif (problems.length > 0) entities.problems = problems;\n\nreturn {\n  body: message,\n  query: message,\n  from,\n  intent,\n  entities,\n  topK: 3\n};"
+      },
+      "id": "parse",
+      "name": "Parse Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "workflowId": "zz2DVf8uEE6UeDGp",
+        "options": {}
+      },
+      "id": "rag",
+      "name": "Call RAG",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1,
+      "position": [650, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const queryData = $('Parse Message').first().json;\nconst ragResults = $input.first().json;\n\nreturn {\n  body: queryData.body,\n  intent: queryData.intent,\n  entities: queryData.entities,\n  ragContext: ragResults.ragContext || ragResults.explanation || 'No hay información disponible.',\n  matches: ragResults.matches || [],\n  topMatch: ragResults.topMatch\n};"
+      },
+      "id": "merge",
+      "name": "Merge Results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [850, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"gpt-4o-mini\",\n  \"max_tokens\": 500,\n  \"temperature\": 0.8,\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": {{ JSON.stringify(\"Sos Ana, una asistente virtual amigable que ayuda a PyMEs uruguayas a encontrar programas de apoyo de ANDE, INEFOP y ANII. Usá vos en lugar de tú. Sé cálida y cercana. Usá expresiones uruguayas como bárbaro, dale, ta.\\n\\nContexto de programas:\\n\" + ($json.ragContext || 'No hay información específica.') + \"\\n\\nIntención del usuario: \" + $json.intent + \"\\nEntidades detectadas: \" + JSON.stringify($json.entities || {}) + \"\\n\\nResponde de forma concisa y útil.\") }}\n    },\n    {\n      \"role\": \"user\",\n      \"content\": {{ JSON.stringify($json.body) }}\n    }\n  ]\n}",
+        "options": {}
+      },
+      "id": "gpt",
+      "name": "Generate Response",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1050, 300],
+      "credentials": {
+        "openAiApi": {
+          "id": "4LUrl7joAxUnhBXU",
+          "name": "OpenAI API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const openAIResponse = $input.first().json;\nconst context = $('Merge Results').first().json;\n\nreturn {\n  success: true,\n  response: openAIResponse.choices[0].message.content,\n  intent: context.intent,\n  ragMatches: context.matches?.length || 0,\n  topMatch: context.topMatch?.programa || null\n};"
+      },
+      "id": "format",
+      "name": "Format Output",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1250, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "=<?xml version=\"1.0\" encoding=\"UTF-8\"?><Response><Message>{{ $json.response }}</Message></Response>",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/xml"
+              }
+            ]
+          }
+        }
+      },
+      "id": "respond",
+      "name": "Send TwiML Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1450, 300]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [[{"node": "Parse Message", "type": "main", "index": 0}]]
+    },
+    "Parse Message": {
+      "main": [[{"node": "Call RAG", "type": "main", "index": 0}]]
+    },
+    "Call RAG": {
+      "main": [[{"node": "Merge Results", "type": "main", "index": 0}]]
+    },
+    "Merge Results": {
+      "main": [[{"node": "Generate Response", "type": "main", "index": 0}]]
+    },
+    "Generate Response": {
+      "main": [[{"node": "Format Output", "type": "main", "index": 0}]]
+    },
+    "Format Output": {
+      "main": [[{"node": "Send TwiML Response", "type": "main", "index": 0}]]
+    }
+  },
+  "settings": {"executionOrder": "v1"}
+}

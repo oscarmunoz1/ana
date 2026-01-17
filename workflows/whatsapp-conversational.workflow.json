@@ -1,0 +1,103 @@
+{
+  "name": "Ana - WhatsApp Conversational",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "whatsapp-conv",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [250, 300],
+      "webhookId": "whatsapp-conv"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse incoming Twilio webhook and extract entities\nconst body = $input.first().json.body;\nconst text = (body.Body || '').toLowerCase();\nconst originalText = body.Body || '';\nconst from = body.From || '';\n\n// Create safe phone ID for state key\nconst phoneId = from.replace(/[^0-9]/g, '').slice(-10);\n\n// === LOAD EXISTING STATE from workflow static data ===\nconst staticData = $getWorkflowStaticData('global');\nif (!staticData.sessions) staticData.sessions = {};\nlet savedState = staticData.sessions[phoneId] || {};\n\n// === EXTRACT NEW ENTITIES FROM THIS MESSAGE ===\nlet newEntities = {};\n\n// Extract company name\nconst nombrePatterns = [\n  /(?:se llama|mi empresa (?:se llama|es)|somos|la empresa)\\s+([A-Za-záéíóúñÁÉÍÓÚÑ\\s]+?)(?:\\s+y|\\s*,|\\s*\\.|$)/i,\n  /empresa\\s+([A-Za-záéíóúñÁÉÍÓÚÑ]+)/i\n];\nfor (const pattern of nombrePatterns) {\n  const match = originalText.match(pattern);\n  if (match) {\n    newEntities.nombre = match[1].trim();\n    break;\n  }\n}\n\n// Extract rubro/industry\nconst rubroMap = {\n  'tecnología': ['tecnología', 'software', 'sistemas', 'tech', 'aplicacion', 'app'],\n  'alimentos': ['alimento', 'comida', 'gastronom', 'restaurant', 'frutas', 'verduras', 'panadería', 'carnicería'],\n  'comercio': ['comercio', 'tienda', 'venta', 'retail'],\n  'servicios': ['servicio', 'consultor', 'asesor', 'profesional'],\n  'agro': ['agro', 'campo', 'agrícola', 'agricultura', 'ganado', 'cultivo'],\n  'construcción': ['construcción', 'obra', 'albañil', 'arquitect'],\n  'transporte': ['transporte', 'logística', 'flete', 'envío']\n};\nfor (const [rubro, keywords] of Object.entries(rubroMap)) {\n  if (keywords.some(k => text.includes(k))) {\n    newEntities.rubro = rubro;\n    break;\n  }\n}\n\n// Extract departamento\nconst deptos = ['montevideo', 'canelones', 'maldonado', 'salto', 'colonia', 'paysandú', 'rivera', 'tacuarembó', 'rocha', 'florida', 'durazno', 'artigas'];\nfor (const d of deptos) {\n  if (text.includes(d)) {\n    newEntities.departamento = d.charAt(0).toUpperCase() + d.slice(1);\n    break;\n  }\n}\n\n// Extract employees - multiple patterns\nconst empMatch = text.match(/(\\d+)\\s*(?:empleado|persona|trabajador|gente)/i);\nif (empMatch) newEntities.empleados = parseInt(empMatch[1], 10);\nconst somoMatch = text.match(/somos\\s+(\\d+)/i);\nif (somoMatch && !newEntities.empleados) newEntities.empleados = parseInt(somoMatch[1], 10);\n\n// Extract problems/needs\nconst problemMap = {\n  'FINANCIAMIENTO': ['financiar', 'financiamiento', 'crédito', 'capital', 'plata', 'dinero', 'préstamo', 'invertir', 'interesados en financ'],\n  'CAPACITACION': ['capacitar', 'capacitación', 'formación', 'curso', 'aprender', 'entrenar'],\n  'DIGITALIZACION': ['digital', 'sistema', 'software', 'automatizar', 'computadora', 'online', 'internet'],\n  'EXPORTACION': ['exportar', 'exportación', 'internacional', 'exterior']\n};\nconst problems = [];\nfor (const [problem, keywords] of Object.entries(problemMap)) {\n  if (keywords.some(k => text.includes(k))) problems.push(problem);\n}\nif (problems.length > 0) newEntities.problems = problems;\n\n// Extract product\nconst productoMatch = originalText.match(/(?:vendemos|hacemos|ofrecemos|producimos)\\s+([^,.]+)/i);\nif (productoMatch) newEntities.producto = productoMatch[1].trim();\n\n// === MERGE NEW WITH SAVED STATE ===\nconst entities = { ...savedState, ...newEntities };\nif (savedState.problems && newEntities.problems) {\n  entities.problems = [...new Set([...savedState.problems, ...newEntities.problems])];\n}\n\n// === SAVE UPDATED STATE ===\nstaticData.sessions[phoneId] = entities;\n\n// === INTENT DETECTION ===\nlet intent = 'conversation';\nif (/^(hola|buenas|buen día|hey|bo|qué tal)[!?\\s]*$/i.test(text.trim())) {\n  intent = 'greeting';\n} else if ((entities.problems && entities.problems.length > 0) || /(programa|apoyo|ayuda|subsidio|beneficio|busco|necesito|interesado)/.test(text)) {\n  intent = 'program_search';\n}\n\n// === BUILD CONTEXT SUMMARY ===\nlet contextSummary = '';\nif (entities.nombre) contextSummary += `Empresa: ${entities.nombre}. `;\nif (entities.rubro) contextSummary += `Rubro: ${entities.rubro}. `;\nif (entities.producto) contextSummary += `Productos: ${entities.producto}. `;\nif (entities.departamento) contextSummary += `Ubicación: ${entities.departamento}. `;\nif (entities.empleados) contextSummary += `Empleados: ${entities.empleados}. `;\nif (entities.problems) contextSummary += `Necesidades: ${entities.problems.join(', ')}. `;\n\nreturn {\n  from,\n  phoneId,\n  body: originalText,\n  intent,\n  entities,\n  contextSummary,\n  hasContext: contextSummary.length > 0\n};"
+      },
+      "id": "parse",
+      "name": "Parse & Extract",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Build intelligent system prompt with CACHED program info\nconst data = $input.first().json;\nconst intent = data.intent;\nconst entities = data.entities || {};\nconst contextSummary = data.contextSummary || '';\nconst hasContext = data.hasContext;\n\n// CACHED PROGRAM INFO - No RAG needed for speed\nconst PROGRAM_INFO = `\n**RUNAEV 2025 (ANDE)**\n- Objetivo: Apoyar el desarrollo y crecimiento de PyMEs en Uruguay\n- Beneficios: Financiamiento blando con tasas preferenciales, asesoramiento y capacitación integral\n- Requisitos: Ser PyME registrada en Uruguay, cumplir criterios de las bases\n- Contacto: ande.org.uy\n- Ideal para: Empresas que buscan financiamiento y acompañamiento\n\n**OTROS PROGRAMAS**\n- INEFOP: Capacitación y formación profesional para empleados\n- ANII: Innovación y desarrollo tecnológico para empresas\n`;\n\nlet systemPrompt = `Sos Ana, una asistente virtual amigable de Uruguay que ayuda a PyMEs a encontrar programas de apoyo de ANDE, INEFOP y ANII.\n\nREGLAS ESTRICTAS:\n- Usá \"vos\" (español uruguayo)\n- Sé cálida: \"bárbaro\", \"dale\", \"ta\"\n- Respuestas CORTAS (2-3 párrafos máximo)\n- UNA sola pregunta por mensaje\n- NUNCA repitas la bienvenida\n- NUNCA preguntes algo que ya sabés\n`;\n\nif (hasContext) {\n  systemPrompt += `\n=== INFORMACIÓN YA CONOCIDA DEL USUARIO ===\n${contextSummary}\n=== FIN DE INFORMACIÓN ===\n\nIMPORTANTE: Ya tenés esta información. NO vuelvas a preguntar nada de lo anterior.\n`;\n}\n\n// Determine what's missing\nconst missingInfo = [];\nif (!entities.nombre) missingInfo.push('nombre de empresa');\nif (!entities.rubro) missingInfo.push('rubro');\nif (!entities.departamento) missingInfo.push('ubicación');\nif (!entities.empleados) missingInfo.push('cantidad de empleados');\nif (!entities.problems || entities.problems.length === 0) missingInfo.push('qué tipo de apoyo necesitan');\n\nif (intent === 'greeting' && !hasContext) {\n  systemPrompt += `\nUSUARIO NUEVO - Primera vez.\nObjetivos:\n1. Bienvenida breve y cálida\n2. Preguntá nombre de empresa y rubro\n3. NO recomiendes programas todavía\n`;\n} else if (intent === 'program_search' || (entities.problems && entities.problems.length > 0)) {\n  systemPrompt += `\nEl usuario busca programas de apoyo.\n\nPROGRAMAS DISPONIBLES:\n${PROGRAM_INFO}\n\nRecomendá según su perfil. Si busca financiamiento, recomendá RUNAEV 2025.\nSi te falta info crítica, preguntá UNA cosa antes de recomendar.\n`;\n} else if (missingInfo.length > 0) {\n  systemPrompt += `\nTodavía te falta saber: ${missingInfo.join(', ')}.\n\nPreguntá SOLO UNA de estas cosas (la más importante):\n- Si no sabés ubicación: preguntá dónde están\n- Si no sabés empleados: cuántas personas trabajan\n- Si tenés todo menos necesidad: qué tipo de apoyo necesitan\n`;\n} else {\n  systemPrompt += `\nYa tenés toda la info básica. Preguntá qué tipo de apoyo necesitan para poder recomendar programas.\n`;\n}\n\nreturn {\n  ...data,\n  systemPrompt,\n  userMessage: data.body,\n  missingInfo\n};"
+      },
+      "id": "prompt",
+      "name": "Build Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [650, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"gpt-4o-mini\",\n  \"max_tokens\": 250,\n  \"temperature\": 0.7,\n  \"messages\": [\n    {\"role\": \"system\", \"content\": {{ JSON.stringify($json.systemPrompt) }}},\n    {\"role\": \"user\", \"content\": {{ JSON.stringify($json.userMessage) }}}\n  ]\n}",
+        "options": {}
+      },
+      "id": "gpt",
+      "name": "GPT",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [850, 300],
+      "credentials": {
+        "openAiApi": { "id": "4LUrl7joAxUnhBXU", "name": "OpenAI API" }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const gptResponse = $input.first().json;\nconst responseText = gptResponse.choices?.[0]?.message?.content || 'Lo siento, hubo un error. ¿Podés intentar de nuevo?';\nreturn { responseText };"
+      },
+      "id": "extract",
+      "name": "Extract Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1050, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "=<?xml version=\"1.0\" encoding=\"UTF-8\"?><Response><Message>{{ $json.responseText }}</Message></Response>",
+        "options": {
+          "responseHeaders": {
+            "entries": [{ "name": "Content-Type", "value": "application/xml" }]
+          }
+        }
+      },
+      "id": "respond",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1250, 300]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [[{"node": "Parse & Extract", "type": "main", "index": 0}]]
+    },
+    "Parse & Extract": {
+      "main": [[{"node": "Build Prompt", "type": "main", "index": 0}]]
+    },
+    "Build Prompt": {
+      "main": [[{"node": "GPT", "type": "main", "index": 0}]]
+    },
+    "GPT": {
+      "main": [[{"node": "Extract Response", "type": "main", "index": 0}]]
+    },
+    "Extract Response": {
+      "main": [[{"node": "Respond", "type": "main", "index": 0}]]
+    }
+  },
+  "settings": {"executionOrder": "v1"}
+}
