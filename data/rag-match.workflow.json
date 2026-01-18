@@ -1,0 +1,257 @@
+{
+  "name": "Ana - RAG Match",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "workflow-trigger",
+      "name": "When Called by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Prepare query for embedding with multi-institution support\nconst input = $input.first().json;\nconst userQuery = input.body || input.query || '';\nconst entities = input.entities || {};\nconst company = input.company || {};\nconst targetInstitution = input.targetInstitution || null;\n\n// Build enhanced query with context\nconst queryParts = [userQuery];\n\n// Add company context if available\nconst rubro = entities.rubro || company.Rubro;\nconst departamento = entities.departamento || company.Departamento;\nconst empleados = entities.empleados || company.Empleados;\nconst billing = company.Billing;\nconst problems = entities.problems || company['Identified Problems'] || [];\n\nif (rubro) {\n  queryParts.push(`Rubro: ${rubro}`);\n}\nif (departamento) {\n  queryParts.push(`Ubicación: ${departamento}`);\n}\nif (empleados) {\n  const size = empleados <= 5 ? 'microempresa' :\n               empleados <= 20 ? 'pequeña empresa' : 'mediana empresa';\n  queryParts.push(`Tamaño: ${size}`);\n}\nif (problems.length > 0) {\n  queryParts.push(`Necesidades: ${problems.join(', ')}`);\n}\n\n// Build Pinecone filter for metadata\nconst filter = {};\n\nif (targetInstitution) {\n  filter.institution = { $eq: targetInstitution };\n}\n\nif (problems.length > 0) {\n  // Filter programs that target at least one of the user's problems\n  filter.targetProblems = { $in: problems };\n}\n\nif (billing) {\n  // Filter programs that match user's billing range\n  filter.targetBilling = { $in: [billing] };\n}\n\nreturn {\n  originalQuery: userQuery,\n  enhancedQuery: queryParts.join('. '),\n  entities,\n  company,\n  targetInstitution,\n  problems,\n  billing,\n  filter: Object.keys(filter).length > 0 ? filter : null,\n  topK: input.topK || 5\n};"
+      },
+      "id": "prepare-query",
+      "name": "Prepare Query",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "resource": "embedding",
+        "model": "text-embedding-3-small",
+        "text": "={{ $json.enhancedQuery }}"
+      },
+      "id": "create-embedding",
+      "name": "Create Embedding",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1,
+      "position": [650, 300],
+      "credentials": {
+        "openAiApi": {
+          "id": "openai-creds",
+          "name": "OpenAI API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://{{ $env.PINECONE_INDEX_NAME }}-{{ $env.PINECONE_ENVIRONMENT }}.svc.pinecone.io/query",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"vector\": {{ JSON.stringify($json.embedding) }},\n  \"topK\": {{ $('Prepare Query').first().json.topK }},\n  \"includeMetadata\": true{{ $('Prepare Query').first().json.filter ? ',\\n  \"filter\": ' + JSON.stringify($('Prepare Query').first().json.filter) : '' }}\n}",
+        "options": {}
+      },
+      "id": "query-pinecone",
+      "name": "Query Pinecone",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [850, 300],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "pinecone-auth",
+          "name": "Pinecone API Key"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Process Pinecone results with multi-institution support\nconst results = $input.first().json;\nconst matches = results.matches || [];\nconst queryData = $('Prepare Query').first().json;\n\n// Extract program IDs for Airtable lookup\nconst programIds = matches.map(m => m.id);\n\n// Format matches with scores and institution info\nconst formattedMatches = matches.map(m => ({\n  id: m.id,\n  score: m.score,\n  institution: m.metadata?.institution || 'ANDE',\n  programa: m.metadata?.programa || 'Unknown',\n  objetivos: m.metadata?.objetivos || '',\n  beneficios: m.metadata?.beneficios || [],\n  condiciones: m.metadata?.condiciones || [],\n  targetProblems: m.metadata?.targetProblems || [],\n  targetBilling: m.metadata?.targetBilling || []\n}));\n\n// Calculate problem match bonus\nconst userProblems = queryData.problems || [];\nfor (const match of formattedMatches) {\n  const programProblems = match.targetProblems || [];\n  const overlappingProblems = programProblems.filter(p => userProblems.includes(p));\n  match.problemMatchCount = overlappingProblems.length;\n  match.problemMatchBonus = overlappingProblems.length * 0.05; // 5% bonus per matching problem\n  match.adjustedScore = Math.min(1, match.score + match.problemMatchBonus);\n}\n\n// Sort by adjusted score\nformattedMatches.sort((a, b) => b.adjustedScore - a.adjustedScore);\n\nreturn {\n  matches: formattedMatches,\n  programIds,\n  totalMatches: matches.length,\n  userProblems,\n  targetInstitution: queryData.targetInstitution\n};"
+      },
+      "id": "process-results",
+      "name": "Process Results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1050, 300]
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "application": "{{ $env.AIRTABLE_BASE_ID }}",
+        "table": "Programs",
+        "filterByFormula": "=OR({{ $json.programIds.map(id => `RECORD_ID() = '${id}'`).join(', ') }})",
+        "options": {}
+      },
+      "id": "fetch-airtable",
+      "name": "Fetch Full Details",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2,
+      "position": [1250, 300],
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "airtable-creds",
+          "name": "Airtable Token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Merge Pinecone scores with Airtable details\nconst processedResults = $('Process Results').first().json;\nconst matches = processedResults.matches;\nconst airtableRecords = $input.all().map(item => item.json);\n\n// Create lookup map\nconst airtableMap = new Map();\nfor (const record of airtableRecords) {\n  airtableMap.set(record.id, record);\n}\n\n// Merge data\nconst enrichedMatches = matches.map(match => {\n  const fullRecord = airtableMap.get(match.id) || {};\n  const fields = fullRecord.fields || {};\n  \n  return {\n    ...match,\n    id: match.id,\n    institution: fields.Institution || match.institution,\n    programa: fields.Programa || match.programa,\n    objetivos: fields.Objetivos || match.objetivos,\n    beneficios: fields.Beneficios || match.beneficios,\n    requisitos: fields.Requisitos || [],\n    condiciones: fields.Condiciones || match.condiciones,\n    ventanaInicio: fields['Ventana Inicio'],\n    ventanaFin: fields['Ventana Fin'],\n    formaPostularse: fields['Forma Postularse'] || '',\n    montoMaximo: fields['Monto Maximo'] || '',\n    duracion: fields.Duracion || '',\n    targetProblems: fields['Target Problems'] || match.targetProblems,\n    targetBilling: fields['Target Billing'] || match.targetBilling,\n    contacto: fields.Contacto || '',\n    matchScore: Math.round(match.adjustedScore * 100),\n    problemMatchCount: match.problemMatchCount\n  };\n});\n\n// Sort by adjusted score\nenrichedMatches.sort((a, b) => b.matchScore - a.matchScore);\n\n// Group by institution\nconst byInstitution = {};\nfor (const match of enrichedMatches) {\n  const inst = match.institution || 'ANDE';\n  if (!byInstitution[inst]) byInstitution[inst] = [];\n  byInstitution[inst].push(match);\n}\n\nreturn {\n  matches: enrichedMatches,\n  byInstitution,\n  topMatch: enrichedMatches[0] || null,\n  totalMatches: enrichedMatches.length,\n  userProblems: processedResults.userProblems\n};"
+      },
+      "id": "merge-data",
+      "name": "Merge Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1450, 300]
+    },
+    {
+      "parameters": {
+        "resource": "chat",
+        "model": "gpt-4o-mini",
+        "messages": {
+          "values": [
+            {
+              "content": "Sos un experto en programas de apoyo a PyMEs de Uruguay, incluyendo ANDE, INEFOP y ANII.\n\nTu tarea es explicar los programas encontrados y recomendar el más adecuado.\n\nQuery del usuario: {{ $('Prepare Query').first().json.originalQuery }}\n\nProblemas identificados del usuario: {{ $('Process Results').first().json.userProblems.join(', ') || 'No especificados' }}\n\nInstitución objetivo: {{ $('Process Results').first().json.targetInstitution || 'Todas' }}\n\nProgramas encontrados:\n{{ $json.matches.slice(0, 5).map((m, i) => `${i+1}. [${m.institution}] ${m.programa} (${m.matchScore}% match, ${m.problemMatchCount || 0} problemas coinciden)\\n   Objetivos: ${m.objetivos}\\n   Beneficios: ${(m.beneficios || []).slice(0,3).join(', ')}\\n   Monto máximo: ${m.montoMaximo || 'No especificado'}\\n   Forma de postular: ${m.formaPostularse || 'Consultar institución'}`).join('\\n\\n') }}\n\nResponde con:\n1. El programa más recomendado y por qué es el mejor para este usuario\n2. Breve explicación de las alternativas de otras instituciones si aplica\n3. Próximos pasos claros para el usuario\n\nUsa un tono cálido y uruguayo (vos, bárbaro, dale, ta)"
+            }
+          ]
+        },
+        "options": {
+          "maxTokens": 600,
+          "temperature": 0.7
+        }
+      },
+      "id": "rerank-explain",
+      "name": "Rerank and Explain",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1,
+      "position": [1650, 300],
+      "credentials": {
+        "openAiApi": {
+          "id": "openai-creds",
+          "name": "OpenAI API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Prepare final output for calling workflow\nconst mergedData = $('Merge Data').first().json;\nconst explanation = $input.first().json.message?.content || '';\n\nreturn {\n  ragContext: explanation,\n  matches: mergedData.matches.map(m => ({\n    id: m.id,\n    institution: m.institution,\n    programa: m.programa,\n    score: m.matchScore,\n    problemMatchCount: m.problemMatchCount,\n    objetivos: m.objetivos,\n    beneficios: m.beneficios,\n    requisitos: m.requisitos,\n    condiciones: m.condiciones,\n    ventanaInicio: m.ventanaInicio,\n    ventanaFin: m.ventanaFin,\n    formaPostularse: m.formaPostularse,\n    montoMaximo: m.montoMaximo,\n    duracion: m.duracion,\n    contacto: m.contacto\n  })),\n  byInstitution: mergedData.byInstitution,\n  explanation,\n  topMatch: mergedData.topMatch ? {\n    id: mergedData.topMatch.id,\n    institution: mergedData.topMatch.institution,\n    programa: mergedData.topMatch.programa,\n    score: mergedData.topMatch.matchScore\n  } : null,\n  totalMatches: mergedData.totalMatches,\n  userProblems: mergedData.userProblems\n};"
+      },
+      "id": "format-output",
+      "name": "Format Output",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1850, 300]
+    }
+  ],
+  "connections": {
+    "When Called by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Prepare Query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Query": {
+      "main": [
+        [
+          {
+            "node": "Create Embedding",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Embedding": {
+      "main": [
+        [
+          {
+            "node": "Query Pinecone",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Query Pinecone": {
+      "main": [
+        [
+          {
+            "node": "Process Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Results": {
+      "main": [
+        [
+          {
+            "node": "Fetch Full Details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Full Details": {
+      "main": [
+        [
+          {
+            "node": "Merge Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Data": {
+      "main": [
+        [
+          {
+            "node": "Rerank and Explain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rerank and Explain": {
+      "main": [
+        [
+          {
+            "node": "Format Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": {
+    "templateId": "ana-rag-match",
+    "templateVersion": "2.0.0"
+  },
+  "tags": [
+    {
+      "name": "Ana",
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+    },
+    {
+      "name": "RAG",
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+    },
+    {
+      "name": "Multi-Institution",
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+    }
+  ]
+}

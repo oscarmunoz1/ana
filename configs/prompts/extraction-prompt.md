@@ -1,94 +1,135 @@
 # Extraction Prompt - PDF Processing
 
-## Objetivo
+## Objective
 
-Extraer información estructurada de documentos PDF de bases de programas de ANDE (Agencia Nacional de Desarrollo) de Uruguay.
+Extract structured information from PDF documents containing program descriptions from Uruguayan public institutions (ANDE, INEFOP, ANII).
 
-## Contexto
+## Context
 
-Los documentos de ANDE típicamente incluyen:
-- Nombre del programa
-- Objetivos y descripción
-- Ventana de postulación (fechas)
-- Condiciones del postulante
-- Beneficios ofrecidos
-- Requisitos de postulación
-- Información de contacto
+Documents typically include:
+- Program name
+- Issuing institution
+- Objectives and description
+- Application window (dates)
+- Applicant conditions/eligibility
+- Benefits offered
+- Application requirements
+- Contact information
 
-## Instrucciones de Extracción
+## Extraction Instructions
 
-### Reglas Generales
-1. Extraé **TODA** la información relevante del documento
-2. Si un campo no está presente, usá string vacío "" o array vacío []
-3. Mantené el formato original de fechas
-4. No resumás - listá todos los requisitos y condiciones
-5. Sé preciso con montos y cifras
+### General Rules
+1. Extract **ALL** relevant information from the document
+2. If a field is not present, use empty string "" or empty array []
+3. Preserve original date formats
+4. Don't summarize - list all requirements and conditions
+5. Be precise with amounts and figures
+6. Identify the issuing institution from document content
 
-### Campos a Extraer
+### Fields to Extract
+
+#### institution (String)
+- Identify which institution issued the document
+- Options: "ANDE", "INEFOP", "ANII"
+- Look for logos, headers, or explicit mentions
+- ANDE: Agencia Nacional de Desarrollo
+- INEFOP: Instituto Nacional de Empleo y Formación Profesional
+- ANII: Agencia Nacional de Investigación e Innovación
 
 #### programa (String)
-- Nombre oficial del programa
-- Incluí el año si aparece en el título
-- Ejemplo: "Check RUNAEV 2025"
+- Official program name
+- Include year if shown in title
+- Example: "Check RUNAEV 2025"
 
 #### objetivos (String)
-- Descripción de los objetivos principales
-- Incluí el propósito general del programa
-- Puede ser un párrafo completo
+- Main objectives description
+- Include general program purpose
+- Can be a complete paragraph
 
 #### ventanaPostulacion (Object)
-- `inicio`: Fecha de apertura de postulaciones
-- `fin`: Fecha de cierre de postulaciones
-- Formato: DD/MM/YYYY o texto descriptivo si no hay fecha específica
+- `inicio`: Application opening date
+- `fin`: Application closing date
+- Format: DD/MM/YYYY or descriptive text if no specific date
 
 #### condicionesPostulante (Array<String>)
-- Lista de requisitos que debe cumplir el postulante
-- Incluí todos los criterios de elegibilidad
-- Ejemplos:
-  - "Ser PyME según definición DINAPYME"
-  - "Estar al día con BPS y DGI"
-  - "Tener al menos 1 año de actividad"
+- List of requirements the applicant must meet
+- Include all eligibility criteria
+- Examples:
+  - "Be an SME according to DINAPYME definition"
+  - "Current with BPS and DGI"
+  - "Have at least 1 year of activity"
 
 #### beneficios (Array<String>)
-- Lista de lo que ofrece el programa
-- Incluí montos, porcentajes, y tipos de apoyo
-- Ejemplos:
-  - "Cobertura del 80% del costo de consultoría"
-  - "Hasta 10 horas de asistencia técnica"
-  - "Financiamiento no reembolsable de hasta USD 5.000"
+- List of what the program offers
+- Include amounts, percentages, and types of support
+- Examples:
+  - "Coverage of 80% of consulting cost"
+  - "Up to 10 hours of technical assistance"
+  - "Non-reimbursable financing of up to USD 5,000"
 
 #### requisitos (Array<String>)
-- Documentación necesaria para postular
-- Pasos del proceso de postulación
-- Ejemplos:
-  - "Formulario de postulación completo"
-  - "Certificado de BPS al día"
-  - "Plan de trabajo propuesto"
+- Documentation required to apply
+- Application process steps
+- Examples:
+  - "Complete application form"
+  - "Current BPS certificate"
+  - "Proposed work plan"
 
-#### montoMaximo (String, opcional)
-- Monto máximo del apoyo si aplica
-- Incluí la moneda (USD, $, UYU)
+#### targetProblems (Array<String>)
+- Identify which problems this program addresses
+- Valid categories:
+  - "financing" - Access to capital/funding
+  - "digitalization" - Digital transformation
+  - "export" - International expansion
+  - "certification" - Quality/regulatory certifications
+  - "training" - Staff training and development
+  - "innovation" - R&D and innovation projects
+  - "sustainability" - Environmental sustainability
+  - "formalization" - Business formalization
+  - "other" - Other needs
 
-#### duracion (String, opcional)
-- Duración del programa o del apoyo
-- Ejemplo: "6 meses", "1 año"
+#### targetBillingRange (Array<String>, optional)
+- Billing/revenue eligibility ranges if mentioned
+- Valid values:
+  - "under_50k" - < $50,000 USD/year
+  - "50k_200k" - $50,000 - $200,000 USD/year
+  - "200k_500k" - $200,000 - $500,000 USD/year
+  - "500k_1m" - $500,000 - $1,000,000 USD/year
+  - "over_1m" - > $1,000,000 USD/year
 
-#### contacto (String, opcional)
-- Email, teléfono, o sitio web de contacto
-- Nombre del responsable si aparece
+#### formaPostularse (String, optional)
+- How to apply for the program
+- Include URL if web application
+- Include email if email application
+- Include "presencial" if in-person
+- Example: "https://ande.org.uy/formulario", "postulaciones@ande.org.uy"
 
-#### categorias (Array<String>, opcional)
-- Rubros o sectores objetivo
-- Ejemplos: "Alimentos", "Tecnología", "Manufactura"
+#### montoMaximo (String, optional)
+- Maximum support amount if applicable
+- Include currency (USD, $, UYU)
+- Example: "USD 5,000", "$10,000"
 
-#### departamentos (Array<String>, opcional)
-- Departamentos objetivo si el programa es regional
-- Ejemplos: "Interior", "Montevideo", "Todos"
+#### duracion (String, optional)
+- Program or support duration
+- Example: "6 months", "1 year", "Hasta 12 meses"
 
-## Schema JSON de Salida
+#### contacto (String, optional)
+- Email, phone, or website contact
+- Name of responsible person if shown
+
+#### categorias (Array<String>, optional)
+- Target industries or sectors
+- Examples: "Food", "Technology", "Manufacturing"
+
+#### departamentos (Array<String>, optional)
+- Target departments if regional program
+- Examples: "Interior", "Montevideo", "All"
+
+## Output JSON Schema
 
 ```json
 {
+  "institution": "ANDE | INEFOP | ANII",
   "programa": "string",
   "objetivos": "string",
   "ventanaPostulacion": {
@@ -98,6 +139,9 @@ Los documentos de ANDE típicamente incluyen:
   "condicionesPostulante": ["string"],
   "beneficios": ["string"],
   "requisitos": ["string"],
+  "formaPostularse": "string | null",
+  "targetProblems": ["financing" | "digitalization" | "export" | "certification" | "training" | "innovation" | "sustainability" | "formalization" | "other"],
+  "targetBillingRange": ["under_50k" | "50k_200k" | "200k_500k" | "500k_1m" | "over_1m"] | null,
   "montoMaximo": "string | null",
   "duracion": "string | null",
   "contacto": "string | null",
@@ -106,11 +150,12 @@ Los documentos de ANDE típicamente incluyen:
 }
 ```
 
-## Ejemplos de Extracción
+## Extraction Examples
 
-### Entrada (fragmento de PDF)
+### Input (PDF fragment)
 ```
 BASES CHECK RUNAEV 2025
+Agencia Nacional de Desarrollo
 
 1. OBJETIVOS
 El programa Check RUNAEV tiene como objetivo apoyar a PyMEs del sector
@@ -131,9 +176,10 @@ Del 1 de febrero al 30 de junio de 2025.
 - Acompañamiento en el proceso de registro
 ```
 
-### Salida Esperada
+### Expected Output
 ```json
 {
+  "institution": "ANDE",
   "programa": "Check RUNAEV 2025",
   "objetivos": "Apoyar a PyMEs del sector alimentos en el proceso de obtención del Registro Único Nacional de Establecimientos de la Cadena Agroalimentaria y Veterinaria (RUNAEV).",
   "ventanaPostulacion": {
@@ -151,6 +197,8 @@ Del 1 de febrero al 30 de junio de 2025.
     "Acompañamiento en el proceso de registro"
   ],
   "requisitos": [],
+  "targetProblems": ["certification", "formalization"],
+  "targetBillingRange": null,
   "montoMaximo": null,
   "duracion": null,
   "contacto": null,
@@ -159,11 +207,28 @@ Del 1 de febrero al 30 de junio de 2025.
 }
 ```
 
-## Notas Adicionales
+## Institution Identification Guide
 
-- Los documentos pueden estar en español con terminología uruguaya
-- BPS = Banco de Previsión Social
-- DGI = Dirección General Impositiva
+### ANDE (Agencia Nacional de Desarrollo)
+- Focus: SME development, entrepreneurship, competitiveness
+- Programs often named: "Check...", "Emprendé...", "Creá..."
+- Target: PyMEs, entrepreneurs, small businesses
+
+### INEFOP (Instituto Nacional de Empleo y Formación Profesional)
+- Focus: Employment, professional training, workforce
+- Programs often related to: training, courses, certifications, employment
+- Target: Workers, unemployed, companies needing training
+
+### ANII (Agencia Nacional de Investigación e Innovación)
+- Focus: Innovation, R&D, technology transfer
+- Programs often named with innovation/research keywords
+- Target: Research teams, innovative startups, technology companies
+
+## Additional Notes
+
+- Documents may be in Spanish with Uruguayan terminology
+- BPS = Banco de Previsión Social (Social Security)
+- DGI = Dirección General Impositiva (Tax Authority)
 - DINAPYME = Dirección Nacional de Artesanías, Pequeñas y Medianas Empresas
 - RUNAEV = Registro Único Nacional de Establecimientos de la Cadena Agroalimentaria
 - DILAVE = División de Laboratorios Veterinarios

@@ -1,9 +1,10 @@
 {
+  "id": "zz2DVf8uEE6UeDGp",
   "name": "Ana - RAG Match",
   "nodes": [
     {
       "parameters": {},
-      "id": "workflow-trigger",
+      "id": "trigger",
       "name": "When Called by Another Workflow",
       "type": "n8n-nodes-base.executeWorkflowTrigger",
       "typeVersion": 1,
@@ -11,7 +12,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Prepare query for embedding\nconst input = $input.first().json;\nconst userQuery = input.body || input.query || '';\nconst entities = input.entities || {};\n\n// Build enhanced query with context\nconst queryParts = [userQuery];\n\nif (entities.rubro) {\n  queryParts.push(`Rubro: ${entities.rubro}`);\n}\nif (entities.departamento) {\n  queryParts.push(`Ubicación: ${entities.departamento}`);\n}\nif (entities.empleados) {\n  const size = entities.empleados <= 5 ? 'microempresa' :\n               entities.empleados <= 20 ? 'pequeña empresa' : 'mediana empresa';\n  queryParts.push(`Tamaño: ${size}`);\n}\n\nreturn {\n  originalQuery: userQuery,\n  enhancedQuery: queryParts.join('. '),\n  entities,\n  topK: input.topK || 5\n};"
+        "jsCode": "const input = $input.first().json;\nconst userQuery = input.body || input.query || '';\nconst entities = input.entities || {};\nconst company = input.company || {};\n\nconst queryParts = [userQuery];\nconst rubro = entities.rubro || company.Rubro;\nconst departamento = entities.departamento || company.Departamento;\nconst empleados = entities.empleados || company.Empleados;\nconst problems = entities.problems || [];\n\nif (rubro) queryParts.push('Rubro: ' + rubro);\nif (departamento) queryParts.push('Ubicación: ' + departamento);\nif (empleados) {\n  const size = empleados <= 5 ? 'microempresa' : empleados <= 20 ? 'pequeña empresa' : 'mediana empresa';\n  queryParts.push('Tamaño: ' + size);\n}\nif (problems.length > 0) queryParts.push('Necesidades: ' + problems.join(', '));\n\nreturn {\n  originalQuery: userQuery,\n  enhancedQuery: queryParts.join('. '),\n  problems,\n  topK: input.topK || 5\n};"
       },
       "id": "prepare-query",
       "name": "Prepare Query",
@@ -21,50 +22,49 @@
     },
     {
       "parameters": {
-        "resource": "embedding",
-        "model": "text-embedding-3-small",
-        "text": "={{ $json.enhancedQuery }}"
+        "method": "POST",
+        "url": "https://api.openai.com/v1/embeddings",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"text-embedding-3-small\",\n  \"input\": {{ JSON.stringify($json.enhancedQuery) }}\n}",
+        "options": {}
       },
-      "id": "create-embedding",
+      "id": "embedding",
       "name": "Create Embedding",
-      "type": "@n8n/n8n-nodes-langchain.openAi",
-      "typeVersion": 1,
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
       "position": [650, 300],
       "credentials": {
-        "openAiApi": {
-          "id": "openai-creds",
-          "name": "OpenAI API"
-        }
+        "openAiApi": { "id": "4LUrl7joAxUnhBXU", "name": "OpenAI API" }
       }
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "https://{{ $env.PINECONE_INDEX_NAME }}-{{ $env.PINECONE_ENVIRONMENT }}.svc.pinecone.io/query",
+        "url": "https://ana-programs-95qku1x.svc.aped-4627-b74a.pinecone.io/query",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"vector\": {{ JSON.stringify($json.embedding) }},\n  \"topK\": {{ $('Prepare Query').first().json.topK }},\n  \"includeMetadata\": true\n}",
+        "jsonBody": "={\n  \"vector\": {{ JSON.stringify($json.data[0].embedding) }},\n  \"topK\": {{ $('Prepare Query').first().json.topK }},\n  \"includeMetadata\": true\n}",
         "options": {}
       },
-      "id": "query-pinecone",
+      "id": "pinecone",
       "name": "Query Pinecone",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [850, 300],
       "credentials": {
-        "httpHeaderAuth": {
-          "id": "pinecone-auth",
-          "name": "Pinecone API Key"
-        }
+        "httpHeaderAuth": { "id": "k6Ebgnp6d7Wgv6wY", "name": "Pinecone API" }
       }
     },
     {
       "parameters": {
-        "jsCode": "// Process Pinecone results\nconst results = $input.first().json;\nconst matches = results.matches || [];\n\n// Extract program IDs for Airtable lookup\nconst programIds = matches.map(m => m.id);\n\n// Format matches with scores\nconst formattedMatches = matches.map(m => ({\n  id: m.id,\n  score: m.score,\n  programa: m.metadata?.programa || 'Unknown',\n  objetivos: m.metadata?.objetivos || '',\n  beneficios: m.metadata?.beneficios || [],\n  condiciones: m.metadata?.condiciones || []\n}));\n\nreturn {\n  matches: formattedMatches,\n  programIds,\n  totalMatches: matches.length\n};"
+        "jsCode": "const results = $input.first().json;\nconst matches = results.matches || [];\nconst queryData = $('Prepare Query').first().json;\nconst userProblems = queryData.problems || [];\n\nconst formattedMatches = matches.map(m => {\n  const programProblems = m.metadata?.targetProblems || [];\n  const overlapping = programProblems.filter(p => userProblems.includes(p));\n  const bonus = overlapping.length * 0.05;\n  const adjustedScore = Math.min(1, (m.score || 0) + bonus);\n  \n  return {\n    id: m.id,\n    score: m.score,\n    adjustedScore,\n    matchScore: Math.round(adjustedScore * 100),\n    problemMatchCount: overlapping.length,\n    institution: m.metadata?.institution || 'ANDE',\n    programa: m.metadata?.programa || 'Unknown',\n    objetivos: m.metadata?.objetivos || '',\n    beneficios: m.metadata?.beneficios || [],\n    condiciones: m.metadata?.condiciones || []\n  };\n});\n\nformattedMatches.sort((a, b) => b.adjustedScore - a.adjustedScore);\nconst programIds = formattedMatches.map(m => m.id);\n\nreturn {\n  matches: formattedMatches,\n  programIds,\n  hasMatches: formattedMatches.length > 0,\n  totalMatches: formattedMatches.length,\n  userProblems,\n  originalQuery: queryData.originalQuery\n};"
       },
-      "id": "process-results",
+      "id": "process",
       "name": "Process Results",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -72,181 +72,152 @@
     },
     {
       "parameters": {
-        "operation": "search",
-        "application": "{{ $env.AIRTABLE_BASE_ID }}",
-        "table": "Programs",
-        "filterByFormula": "=OR({{ $json.programIds.map(id => `RECORD_ID() = '${id}'`).join(', ') }})",
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "conditions": [
+            {
+              "id": "has-matches",
+              "leftValue": "={{ $json.hasMatches }}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "equals" }
+            }
+          ],
+          "combinator": "and"
+        },
         "options": {}
       },
-      "id": "fetch-airtable",
-      "name": "Fetch Full Details",
-      "type": "n8n-nodes-base.airtable",
+      "id": "if-matches",
+      "name": "Has Matches?",
+      "type": "n8n-nodes-base.if",
       "typeVersion": 2,
-      "position": [1250, 300],
-      "credentials": {
-        "airtableTokenApi": {
-          "id": "airtable-creds",
-          "name": "Airtable Token"
-        }
-      }
+      "position": [1250, 300]
     },
     {
       "parameters": {
-        "jsCode": "// Merge Pinecone scores with Airtable details\nconst matches = $('Process Results').first().json.matches;\nconst airtableRecords = $input.all().map(item => item.json);\n\n// Create lookup map\nconst airtableMap = new Map();\nfor (const record of airtableRecords) {\n  airtableMap.set(record.id, record);\n}\n\n// Merge data\nconst enrichedMatches = matches.map(match => {\n  const fullRecord = airtableMap.get(match.id) || {};\n  return {\n    ...match,\n    ...fullRecord.fields,\n    matchScore: Math.round(match.score * 100)\n  };\n});\n\n// Sort by score\nenrichedMatches.sort((a, b) => b.matchScore - a.matchScore);\n\nreturn {\n  matches: enrichedMatches,\n  topMatch: enrichedMatches[0] || null,\n  totalMatches: enrichedMatches.length\n};"
+        "jsCode": "const data = $input.first().json;\nconst matches = data.matches || [];\n\n// Get program names from matches (these come from Pinecone metadata)\nconst programNames = matches.map(m => m.programa).filter(Boolean);\n\n// Build Airtable filter using program names instead of IDs\n// This fixes the mismatch between Pinecone vector IDs and Airtable record IDs\nconst filterParts = programNames.map(name => \"FIND('\" + name.replace(/'/g, \"\\\\'\") + \"', {Programa}) > 0\");\nconst filterFormula = filterParts.length > 0 ? 'OR(' + filterParts.join(', ') + ')' : 'FALSE()';\n\nconsole.log('[RAG] Program names for filter:', programNames);\nconsole.log('[RAG] Airtable filter:', filterFormula);\n\nreturn { ...data, airtableFilter: filterFormula, programNames };"
       },
-      "id": "merge-data",
-      "name": "Merge Data",
+      "id": "prepare-airtable",
+      "name": "Prepare Airtable Filter",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1450, 300]
+      "position": [1450, 200]
     },
     {
       "parameters": {
-        "resource": "chat",
-        "model": "gpt-4o-mini",
-        "messages": {
-          "values": [
-            {
-              "content": "Sos un experto en programas de apoyo a PyMEs de ANDE Uruguay.\n\nTu tarea es reordenar y explicar los siguientes programas según la relevancia para el usuario.\n\nQuery del usuario: {{ $('Prepare Query').first().json.originalQuery }}\n\nProgramas encontrados:\n{{ $json.matches.map((m, i) => `${i+1}. ${m.programa} (${m.matchScore}% match)\\n   Objetivos: ${m.objetivos}\\n   Beneficios: ${(m.beneficios || []).slice(0,3).join(', ')}`).join('\\n\\n') }}\n\nResponde con:\n1. El programa más recomendado y por qué\n2. Una breve explicación de las alternativas\n3. Usa un tono cálido y uruguayo (vos, bárbaro, dale)"
-            }
-          ]
-        },
-        "options": {
-          "maxTokens": 500,
-          "temperature": 0.7
-        }
+        "operation": "search",
+        "base": { "__rl": true, "value": "appzH0U7PdLfJBmKr", "mode": "id" },
+        "table": { "__rl": true, "value": "Programs", "mode": "list", "cachedResultName": "Programs" },
+        "filterByFormula": "={{ $json.airtableFilter }}",
+        "options": {}
       },
-      "id": "rerank-explain",
-      "name": "Rerank and Explain",
-      "type": "@n8n/n8n-nodes-langchain.openAi",
-      "typeVersion": 1,
-      "position": [1650, 300],
+      "id": "airtable",
+      "name": "Fetch Airtable Details",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [1650, 200],
       "credentials": {
-        "openAiApi": {
-          "id": "openai-creds",
-          "name": "OpenAI API"
-        }
+        "airtableTokenApi": { "id": "Ye1TxbOpRJAsmpBe", "name": "Airtable Token" }
       }
     },
     {
       "parameters": {
-        "jsCode": "// Prepare final output for calling workflow\nconst matches = $('Merge Data').first().json.matches;\nconst explanation = $input.first().json.message?.content || '';\n\nreturn {\n  ragContext: explanation,\n  matches: matches.map(m => ({\n    id: m.id,\n    programa: m.programa || m.Programa,\n    score: m.matchScore,\n    objetivos: m.objetivos || m.Objetivos,\n    beneficios: m.beneficios || m.Beneficios || [],\n    requisitos: m.requisitos || m.Requisitos || [],\n    ventanaInicio: m.ventanaPostulacionInicio || m['Ventana Inicio'],\n    ventanaFin: m.ventanaPostulacionFin || m['Ventana Fin']\n  })),\n  explanation,\n  totalMatches: matches.length\n};"
+        "jsCode": "const prepData = $('Prepare Airtable Filter').first().json;\nconst airtableRecords = $input.all().map(item => item.json);\n\n// Helper: Convert newline-separated string to array\nconst toArray = (val) => {\n  if (Array.isArray(val)) return val;\n  if (typeof val === 'string' && val.trim()) return val.split('\\n').filter(s => s.trim());\n  return [];\n};\n\n// n8n Airtable v2 returns fields directly on record, not nested under 'fields'\n// Create lookup map from Airtable records BY PROGRAM NAME (not record ID)\nconst airtableByPrograma = new Map();\nfor (const record of airtableRecords) {\n  // In n8n v2, fields are directly on the record object\n  const programName = record.Programa || record.fields?.Programa || '';\n  if (programName) {\n    airtableByPrograma.set(programName.toLowerCase(), record);\n  }\n}\n\n// Enrich matches with Airtable data using program name as key\nconst enrichedMatches = prepData.matches.map(match => {\n  const programKey = (match.programa || '').toLowerCase();\n  const record = airtableByPrograma.get(programKey) || {};\n  \n  // Handle both n8n v2 format (fields at top level) and v1 format (nested under fields)\n  const requisitos = record.Requisitos || record.fields?.Requisitos || '';\n  const contacto = record.Contacto || record.fields?.Contacto || '';\n  const beneficios = record.Beneficios || record.fields?.Beneficios || '';\n  const condiciones = record.Condiciones || record.fields?.Condiciones || '';\n  const formaPostularse = record['Forma Postularse'] || record.fields?.['Forma Postularse'] || '';\n  const duracion = record.Duracion || record.fields?.Duracion || '';\n  const montoMaximo = record['Monto Maximo'] || record.fields?.['Monto Maximo'] || '';\n  \n  return {\n    ...match,\n    institution: record.Institution || record.fields?.Institution || match.institution,\n    programa: record.Programa || record.fields?.Programa || match.programa,\n    objetivos: record.Objetivos || record.fields?.Objetivos || match.objetivos,\n    beneficios: toArray(beneficios).length > 0 ? toArray(beneficios) : (match.beneficios || []),\n    requisitos: toArray(requisitos),\n    condiciones: toArray(condiciones).length > 0 ? toArray(condiciones) : (match.condiciones || []),\n    ventanaInicio: record['Ventana Inicio'] || record.fields?.['Ventana Inicio'] || null,\n    ventanaFin: record['Ventana Fin'] || record.fields?.['Ventana Fin'] || null,\n    formaPostularse: formaPostularse,\n    montoMaximo: montoMaximo,\n    duracion: duracion,\n    contacto: contacto\n  };\n});\n\nenrichedMatches.sort((a, b) => b.matchScore - a.matchScore);\n\nreturn {\n  matches: enrichedMatches,\n  topMatch: enrichedMatches[0] || null,\n  totalMatches: enrichedMatches.length,\n  userProblems: prepData.userProblems,\n  originalQuery: prepData.originalQuery\n};"
       },
-      "id": "format-output",
+      "id": "merge-airtable",
+      "name": "Merge Airtable Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1850, 200]
+    },
+    {
+      "parameters": {
+        "jsCode": "// No matches path - pass through empty data\nconst data = $input.first().json;\nreturn {\n  matches: [],\n  topMatch: null,\n  totalMatches: 0,\n  userProblems: data.userProblems || [],\n  originalQuery: data.originalQuery || ''\n};"
+      },
+      "id": "no-matches",
+      "name": "No Matches",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1450, 400]
+    },
+    {
+      "parameters": {
+        "jsCode": "// OPTIMIZED: Skip OpenAI call here - main workflow handles GPT generation\n// This saves ~5-7 seconds per RAG call!\nconst data = $input.first().json;\nconst matches = data.matches || [];\n\n// Format matches for output (no OpenAI call needed)\nconst formatMatch = (m) => ({\n  id: m.id,\n  institucion: m.institution,\n  programa: m.programa,\n  score: m.matchScore || m.score,\n  objetivos: m.objetivos,\n  beneficios: m.beneficios || [],\n  requisitos: m.requisitos || [],\n  condiciones: m.condiciones || [],\n  condicionesPostulante: m.condiciones || [],\n  montoMaximo: m.montoMaximo || '',\n  formaPostularse: m.formaPostularse || '',\n  duracion: m.duracion || '',\n  ventanaInicio: m.ventanaInicio,\n  ventanaFin: m.ventanaFin,\n  contacto: m.contacto || ''\n});\n\n// Build simple context for main workflow\nlet ragContext = '';\nif (matches.length > 0) {\n  const top = matches[0];\n  ragContext = 'Programa recomendado: ' + top.programa + ' de ' + top.institution + '. ';\n  ragContext += 'Match: ' + top.matchScore + '%. ';\n  if (top.objetivos) ragContext += 'Objetivo: ' + top.objetivos + '. ';\n  if (data.userProblems?.length) ragContext += 'Cubre necesidades de: ' + data.userProblems.join(', ') + '.';\n}\n\nreturn {\n  ragContext,\n  matches: matches.map(formatMatch),\n  topMatch: matches[0] ? formatMatch(matches[0]) : null,\n  totalMatches: matches.length,\n  explanation: ragContext\n};"
+      },
+      "id": "prepare-openai",
+      "name": "Prepare Rerank",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2050, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.openaiRequest) }}",
+        "options": {}
+      },
+      "id": "rerank",
+      "name": "Rerank & Explain",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2250, 300],
+      "credentials": {
+        "openAiApi": { "id": "4LUrl7joAxUnhBXU", "name": "OpenAI API" }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// OPTIMIZED: Direct passthrough - data already formatted in Prepare Rerank\nconst data = $input.first().json;\nreturn data;"
+      },
+      "id": "format",
       "name": "Format Output",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1850, 300]
+      "position": [2450, 300]
     }
   ],
   "connections": {
     "When Called by Another Workflow": {
-      "main": [
-        [
-          {
-            "node": "Prepare Query",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
+      "main": [[{"node": "Prepare Query", "type": "main", "index": 0}]]
     },
     "Prepare Query": {
-      "main": [
-        [
-          {
-            "node": "Create Embedding",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
+      "main": [[{"node": "Create Embedding", "type": "main", "index": 0}]]
     },
     "Create Embedding": {
-      "main": [
-        [
-          {
-            "node": "Query Pinecone",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
+      "main": [[{"node": "Query Pinecone", "type": "main", "index": 0}]]
     },
     "Query Pinecone": {
-      "main": [
-        [
-          {
-            "node": "Process Results",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
+      "main": [[{"node": "Process Results", "type": "main", "index": 0}]]
     },
     "Process Results": {
+      "main": [[{"node": "Has Matches?", "type": "main", "index": 0}]]
+    },
+    "Has Matches?": {
       "main": [
-        [
-          {
-            "node": "Fetch Full Details",
-            "type": "main",
-            "index": 0
-          }
-        ]
+        [{"node": "Prepare Airtable Filter", "type": "main", "index": 0}],
+        [{"node": "No Matches", "type": "main", "index": 0}]
       ]
     },
-    "Fetch Full Details": {
-      "main": [
-        [
-          {
-            "node": "Merge Data",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
+    "Prepare Airtable Filter": {
+      "main": [[{"node": "Fetch Airtable Details", "type": "main", "index": 0}]]
     },
-    "Merge Data": {
-      "main": [
-        [
-          {
-            "node": "Rerank and Explain",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
+    "Fetch Airtable Details": {
+      "main": [[{"node": "Merge Airtable Data", "type": "main", "index": 0}]]
     },
-    "Rerank and Explain": {
-      "main": [
-        [
-          {
-            "node": "Format Output",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
+    "Merge Airtable Data": {
+      "main": [[{"node": "Prepare Rerank", "type": "main", "index": 0}]]
+    },
+    "No Matches": {
+      "main": [[{"node": "Prepare Rerank", "type": "main", "index": 0}]]
+    },
+    "Prepare Rerank": {
+      "main": [[{"node": "Format Output", "type": "main", "index": 0}]]
     }
   },
-  "settings": {
-    "executionOrder": "v1"
-  },
-  "staticData": null,
-  "meta": {
-    "templateId": "ana-rag-match",
-    "templateVersion": "1.0.0"
-  },
-  "tags": [
-    {
-      "name": "Ana",
-      "createdAt": "2026-01-01T00:00:00.000Z",
-      "updatedAt": "2026-01-01T00:00:00.000Z"
-    },
-    {
-      "name": "RAG",
-      "createdAt": "2026-01-01T00:00:00.000Z",
-      "updatedAt": "2026-01-01T00:00:00.000Z"
-    }
-  ]
+  "settings": {"executionOrder": "v1"},
+  "tags": [{"name": "Ana"}, {"name": "RAG"}, {"name": "Airtable"}]
 }

@@ -84,7 +84,8 @@ export async function transcribeAudio(
 export async function extractStructured<T>(
   text: string,
   systemPrompt: string,
-  schema: string
+  schema: string,
+  options?: { maxTokens?: number }
 ): Promise<T> {
   const messages: ChatCompletionMessageParam[] = [
     {
@@ -97,20 +98,24 @@ export async function extractStructured<T>(
     },
   ];
 
-  const response = await chat(messages, { jsonMode: true, temperature: 0.1 });
+  const response = await chat(messages, {
+    jsonMode: true,
+    temperature: 0.1,
+    maxTokens: options?.maxTokens ?? 4096
+  });
   return JSON.parse(response) as T;
 }
 
 /**
  * Generate a conversational response for WhatsApp
- * Uses Uruguayan Spanish style
+ * Uses Uruguayan Spanish style and references all three institutions
  */
 export async function generateResponse(
   userMessage: string,
   context: string,
   conversationHistory: ChatCompletionMessageParam[] = []
 ): Promise<string> {
-  const systemPrompt = `Sos Ana, una asistente virtual amigable que ayuda a PyMEs uruguayas a encontrar programas de apoyo de ANDE.
+  const systemPrompt = `Sos Ana, una asistente virtual amigable que ayuda a PyMEs uruguayas a encontrar programas de apoyo de ANDE, INEFOP y ANII.
 
 Tu estilo:
 - Usá "vos" en lugar de "tú"
@@ -118,10 +123,15 @@ Tu estilo:
 - Explicá todo de forma clara, evitando jerga burocrática
 - Sé concisa pero completa en tus respuestas
 
+Instituciones que conocés:
+- ANDE: Desarrollo de PyMEs, emprendimientos, competitividad
+- INEFOP: Empleo, formación profesional, capacitación
+- ANII: Innovación, investigación, desarrollo tecnológico
+
 Contexto actual sobre programas disponibles:
 ${context}
 
-Ayudá al usuario a encontrar el programa más adecuado para sus necesidades.`;
+Ayudá al usuario a encontrar el programa más adecuado para sus necesidades, identificando sus problemas principales.`;
 
   const messages: ChatCompletionMessageParam[] = [
     { role: 'system', content: systemPrompt },

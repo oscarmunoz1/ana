@@ -1,0 +1,271 @@
+{
+  "name": "Ana - Lead Export",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "workflow-trigger",
+      "name": "When Called by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Validate lead data and check consent with multi-institution support\nconst input = $input.first().json;\n\n// Required fields\nconst required = ['whatsappNumber', 'companyName', 'matchedPrograms', 'targetInstitutions'];\nconst missing = required.filter(f => !input[f] || (Array.isArray(input[f]) && input[f].length === 0));\n\nif (missing.length > 0) {\n  throw new Error(`Missing required fields: ${missing.join(', ')}`);\n}\n\n// Check consent flag\nif (!input.consentGiven) {\n  throw new Error('User consent not provided');\n}\n\n// Validate target institutions\nconst validInstitutions = ['ANDE', 'INEFOP', 'ANII'];\nconst invalidInstitutions = (input.targetInstitutions || []).filter(i => !validInstitutions.includes(i));\nif (invalidInstitutions.length > 0) {\n  throw new Error(`Invalid institutions: ${invalidInstitutions.join(', ')}`);\n}\n\n// Institution contact emails\nconst institutionEmails = {\n  'ANDE': $env.ANDE_EMAIL || 'contacto@ande.org.uy',\n  'INEFOP': $env.INEFOP_EMAIL || 'contacto@inefop.org.uy',\n  'ANII': $env.ANII_EMAIL || 'contacto@anii.org.uy'\n};\n\nreturn {\n  ...input,\n  institutionEmails,\n  validatedAt: new Date().toISOString()\n};"
+      },
+      "id": "validate-consent",
+      "name": "Validate Consent",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Anonymize sensitive data and prepare lead record\nconst data = $input.first().json;\n\n// Mask RUT (keep first 2 and last 2 digits visible)\nfunction maskRut(rut) {\n  if (!rut || rut.length < 6) return rut;\n  const clean = rut.replace(/[^0-9]/g, '');\n  return clean.slice(0, 2) + '*'.repeat(clean.length - 4) + clean.slice(-2);\n}\n\n// Mask phone number (keep country code and last 4 digits)\nfunction maskPhone(phone) {\n  if (!phone || phone.length < 8) return phone;\n  const clean = phone.replace(/[^0-9+]/g, '');\n  if (clean.startsWith('+598')) {\n    return '+598****' + clean.slice(-4);\n  }\n  return clean.slice(0, 4) + '****' + clean.slice(-4);\n}\n\n// Prepare match scores map\nconst matchScores = {};\nif (data.matchedPrograms && data.programScores) {\n  for (let i = 0; i < data.matchedPrograms.length; i++) {\n    matchScores[data.matchedPrograms[i]] = data.programScores[i] || 0;\n  }\n}\n\n// Determine Centro PyME based on department\nconst centroPymeMap = {\n  'Montevideo': 'Centro PYME Montevideo - Av. 18 de Julio 1360',\n  'Canelones': 'Centro PYME Canelones - Av. Artigas 1234, Ciudad de la Costa',\n  'Maldonado': 'Centro PYME Maldonado - Calle 20 esquina 25, Punta del Este',\n  'Salto': 'Centro PYME Salto - Calle Uruguay 675',\n  'Paysandú': 'Centro PYME Paysandú - 18 de Julio 1050',\n  'Colonia': 'Centro PYME Colonia - General Flores 440',\n  'Rivera': 'Centro PYME Rivera - Av. Sarandí 567',\n  'Tacuarembó': 'Centro PYME Tacuarembó - 18 de Julio 235'\n};\nconst centroPyme = data.centroPyme || centroPymeMap[data.departamento] || 'Centro PYME Montevideo';\n\nconst leadId = `LEAD-${Date.now()}-${Math.random().toString(36).substring(7).toUpperCase()}`;\n\nreturn {\n  leadId,\n  // Anonymized for internal logs\n  anonymized: {\n    rut: maskRut(data.rut),\n    phone: maskPhone(data.whatsappNumber)\n  },\n  // Full data for institutions (encrypted in transit)\n  fullData: {\n    companyId: data.companyId,\n    companyName: data.companyName,\n    razonSocial: data.razonSocial || null,\n    rut: data.rut,\n    contactName: data.contactName,\n    email: data.email,\n    phone: data.whatsappNumber,\n    departamento: data.departamento,\n    rubro: data.rubro,\n    empleados: data.empleados,\n    billing: data.billing || null,\n    identifiedProblems: data.identifiedProblems || [],\n    matchedPrograms: data.matchedPrograms,\n    matchScores,\n    targetInstitutions: data.targetInstitutions,\n    centroPymeAsignado: centroPyme,\n    notes: data.notes || '',\n    consentGiven: true,\n    consentTimestamp: data.validatedAt,\n    consentMessage: data.consentMessage || 'Usuario autorizó compartir datos con instituciones'\n  },\n  institutionEmails: data.institutionEmails,\n  targetInstitutions: data.targetInstitutions\n};"
+      },
+      "id": "anonymize-data",
+      "name": "Anonymize Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [650, 300]
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "application": "{{ $env.AIRTABLE_BASE_ID }}",
+        "table": "Leads",
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "LeadId": "={{ $json.leadId }}",
+            "CompanyId": "={{ $json.fullData.companyId || '' }}",
+            "CompanyName": "={{ $json.fullData.companyName }}",
+            "RUT": "={{ $json.anonymized.rut }}",
+            "Phone": "={{ $json.anonymized.phone }}",
+            "Departamento": "={{ $json.fullData.departamento }}",
+            "Rubro": "={{ $json.fullData.rubro }}",
+            "Empleados": "={{ $json.fullData.empleados }}",
+            "Billing": "={{ $json.fullData.billing }}",
+            "Identified Problems": "={{ $json.fullData.identifiedProblems }}",
+            "Matched Programs": "={{ $json.fullData.matchedPrograms }}",
+            "Match Scores": "={{ JSON.stringify($json.fullData.matchScores) }}",
+            "Target Institutions": "={{ $json.fullData.targetInstitutions }}",
+            "Centro PyME Asignado": "={{ $json.fullData.centroPymeAsignado }}",
+            "Consent Given": true,
+            "Consent Timestamp": "={{ $json.fullData.consentTimestamp }}",
+            "Consent Message": "={{ $json.fullData.consentMessage }}",
+            "Status": "pending",
+            "Created": "={{ new Date().toISOString() }}",
+            "Updated": "={{ new Date().toISOString() }}"
+          }
+        }
+      },
+      "id": "log-lead",
+      "name": "Log Lead (Anonymized)",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2,
+      "position": [850, 300],
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "airtable-creds",
+          "name": "Airtable Token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Split by target institution for parallel email sending\nconst data = $input.first().json;\nconst leadData = $('Anonymize Data').first().json;\nconst airtableRecord = data;\n\n// Create an item for each target institution\nconst items = leadData.targetInstitutions.map(institution => ({\n  institution,\n  email: leadData.institutionEmails[institution],\n  leadId: leadData.leadId,\n  fullData: leadData.fullData,\n  airtableRecordId: airtableRecord.id\n}));\n\nreturn items;"
+      },
+      "id": "split-by-institution",
+      "name": "Split by Institution",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1050, 300]
+    },
+    {
+      "parameters": {
+        "fromEmail": "ana@yourdomain.com",
+        "toEmail": "={{ $json.email }}",
+        "subject": "=[{{ $json.institution }}] Nuevo Lead: {{ $json.fullData.companyName }}",
+        "emailType": "html",
+        "message": "=<html>\n<head>\n  <style>\n    body { font-family: 'Segoe UI', Arial, sans-serif; line-height: 1.6; color: #333; max-width: 700px; margin: 0 auto; }\n    .header { padding: 25px; color: white; border-radius: 8px 8px 0 0; }\n    .header.ANDE { background: linear-gradient(135deg, #0066cc, #004499); }\n    .header.INEFOP { background: linear-gradient(135deg, #28a745, #1e7e34); }\n    .header.ANII { background: linear-gradient(135deg, #6f42c1, #5a2d91); }\n    .header h1 { margin: 0 0 10px 0; }\n    .header p { margin: 0; opacity: 0.9; }\n    .content { padding: 25px; background: #fff; }\n    .section { margin: 20px 0; padding: 15px; background: #f8f9fa; border-radius: 8px; }\n    .section h3 { margin-top: 0; color: #333; border-bottom: 1px solid #ddd; padding-bottom: 8px; }\n    .field { margin: 10px 0; }\n    .label { font-weight: 600; color: #555; display: inline-block; width: 150px; }\n    .value { color: #333; }\n    .highlight { background: #e6f3ff; border-left: 4px solid #0066cc; padding: 15px; margin: 20px 0; }\n    .highlight.INEFOP { background: #e6f5e9; border-left-color: #28a745; }\n    .highlight.ANII { background: #f0e6ff; border-left-color: #6f42c1; }\n    .programs { margin: 15px 0; }\n    .program-item { background: white; border: 1px solid #ddd; padding: 12px; margin: 8px 0; border-radius: 6px; }\n    .program-name { font-weight: 600; }\n    .program-score { float: right; background: #28a745; color: white; padding: 2px 10px; border-radius: 12px; font-size: 0.85em; }\n    .problems { display: flex; flex-wrap: wrap; gap: 8px; }\n    .problem-tag { background: #fff3cd; padding: 5px 12px; border-radius: 15px; font-size: 0.85em; }\n    .centro-pyme { background: #d4edda; padding: 15px; border-radius: 8px; margin: 15px 0; }\n    .centro-pyme strong { color: #155724; }\n    .footer { background: #f5f5f5; padding: 20px; font-size: 0.9em; color: #666; border-radius: 0 0 8px 8px; }\n    .consent { background: #d4edda; padding: 10px 15px; border-radius: 6px; margin-bottom: 15px; }\n  </style>\n</head>\n<body>\n  <div class=\"header {{ $json.institution }}\">\n    <h1>🎯 Nuevo Lead para {{ $json.institution }}</h1>\n    <p>ID: {{ $json.leadId }}</p>\n  </div>\n  \n  <div class=\"content\">\n    <div class=\"section\">\n      <h3>🏢 Información de la Empresa</h3>\n      \n      <div class=\"field\">\n        <span class=\"label\">Empresa:</span>\n        <span class=\"value\"><strong>{{ $json.fullData.companyName }}</strong></span>\n      </div>\n      \n      {{ $json.fullData.razonSocial ? `<div class=\"field\"><span class=\"label\">Razón Social:</span><span class=\"value\">${$json.fullData.razonSocial}</span></div>` : '' }}\n      \n      <div class=\"field\">\n        <span class=\"label\">RUT:</span>\n        <span class=\"value\">{{ $json.fullData.rut }}</span>\n      </div>\n      \n      <div class=\"field\">\n        <span class=\"label\">Contacto:</span>\n        <span class=\"value\">{{ $json.fullData.contactName || 'No especificado' }}</span>\n      </div>\n      \n      <div class=\"field\">\n        <span class=\"label\">Email:</span>\n        <span class=\"value\">{{ $json.fullData.email || 'No especificado' }}</span>\n      </div>\n      \n      <div class=\"field\">\n        <span class=\"label\">Teléfono:</span>\n        <span class=\"value\">{{ $json.fullData.phone }}</span>\n      </div>\n      \n      <div class=\"field\">\n        <span class=\"label\">Departamento:</span>\n        <span class=\"value\">{{ $json.fullData.departamento || 'No especificado' }}</span>\n      </div>\n      \n      <div class=\"field\">\n        <span class=\"label\">Rubro:</span>\n        <span class=\"value\">{{ $json.fullData.rubro || 'No especificado' }}</span>\n      </div>\n      \n      <div class=\"field\">\n        <span class=\"label\">Empleados:</span>\n        <span class=\"value\">{{ $json.fullData.empleados || 'No especificado' }}</span>\n      </div>\n      \n      {{ $json.fullData.billing ? `<div class=\"field\"><span class=\"label\">Facturación:</span><span class=\"value\">${$json.fullData.billing}</span></div>` : '' }}\n    </div>\n    \n    {{ $json.fullData.identifiedProblems && $json.fullData.identifiedProblems.length > 0 ? `\n    <div class=\"section\">\n      <h3>🎯 Necesidades Identificadas</h3>\n      <div class=\"problems\">\n        ${$json.fullData.identifiedProblems.map(p => `<span class=\"problem-tag\">${p.replace('_', ' ')}</span>`).join('')}\n      </div>\n    </div>\n    ` : '' }}\n    \n    <div class=\"highlight {{ $json.institution }}\">\n      <h3>📋 Programas de Interés</h3>\n      <div class=\"programs\">\n        {{ $json.fullData.matchedPrograms.map(p => `<div class=\"program-item\"><span class=\"program-name\">${p}</span><span class=\"program-score\">${$json.fullData.matchScores[p] || '?'}% match</span></div>`).join('') }}\n      </div>\n    </div>\n    \n    <div class=\"centro-pyme\">\n      <strong>📍 Centro PyME Asignado:</strong> {{ $json.fullData.centroPymeAsignado }}\n    </div>\n    \n    {{ $json.fullData.notes ? `<div class=\"section\"><h3>📝 Notas Adicionales</h3><p>${$json.fullData.notes}</p></div>` : '' }}\n  </div>\n  \n  <div class=\"footer\">\n    <div class=\"consent\">\n      ✅ El usuario dio su consentimiento el {{ new Date($json.fullData.consentTimestamp).toLocaleString('es-UY') }}\n      <br><em>\"{{ $json.fullData.consentMessage }}\"</em>\n    </div>\n    <p>Este lead fue generado por <strong>Ana</strong>, el asistente virtual de programas de apoyo a PyMEs.</p>\n    <p>Otras instituciones notificadas: {{ $json.fullData.targetInstitutions.filter(i => i !== $json.institution).join(', ') || 'Ninguna' }}</p>\n  </div>\n</body>\n</html>",
+        "options": {}
+      },
+      "id": "send-email",
+      "name": "Send to Institution",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [1250, 300],
+      "credentials": {
+        "smtp": {
+          "id": "smtp-creds",
+          "name": "SMTP"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Aggregate email results\nconst allResults = $input.all();\nconst leadData = $('Anonymize Data').first().json;\nconst airtableRecord = $('Log Lead (Anonymized)').first().json;\n\nconst sentTo = allResults.map(r => r.json.institution);\nconst emailsSent = allResults.length;\n\nreturn {\n  leadId: leadData.leadId,\n  airtableRecordId: airtableRecord.id,\n  emailsSent,\n  sentTo,\n  sentAt: new Date().toISOString()\n};"
+      },
+      "id": "aggregate-results",
+      "name": "Aggregate Results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1450, 300]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "application": "{{ $env.AIRTABLE_BASE_ID }}",
+        "table": "Leads",
+        "id": "={{ $json.airtableRecordId }}",
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Status": "sent",
+            "Notification Sent At": "={{ $json.sentAt }}",
+            "Emails Sent": "={{ $json.emailsSent }}",
+            "Sent To Institutions": "={{ $json.sentTo }}",
+            "Updated": "={{ new Date().toISOString() }}"
+          }
+        }
+      },
+      "id": "update-status",
+      "name": "Update Lead Status",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2,
+      "position": [1650, 300],
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "airtable-creds",
+          "name": "Airtable Token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Return success response\nconst results = $('Aggregate Results').first().json;\nconst leadData = $('Anonymize Data').first().json;\n\nreturn {\n  success: true,\n  leadId: results.leadId,\n  sentTo: results.sentTo,\n  emailsSent: results.emailsSent,\n  sentAt: results.sentAt,\n  centroPymeAsignado: leadData.fullData.centroPymeAsignado,\n  message: `Lead enviado exitosamente a ${results.sentTo.join(', ')}. Te van a contactar pronto.`\n};"
+      },
+      "id": "format-output",
+      "name": "Format Output",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1850, 300]
+    }
+  ],
+  "connections": {
+    "When Called by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Validate Consent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Consent": {
+      "main": [
+        [
+          {
+            "node": "Anonymize Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anonymize Data": {
+      "main": [
+        [
+          {
+            "node": "Log Lead (Anonymized)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Lead (Anonymized)": {
+      "main": [
+        [
+          {
+            "node": "Split by Institution",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split by Institution": {
+      "main": [
+        [
+          {
+            "node": "Send to Institution",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send to Institution": {
+      "main": [
+        [
+          {
+            "node": "Aggregate Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate Results": {
+      "main": [
+        [
+          {
+            "node": "Update Lead Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Lead Status": {
+      "main": [
+        [
+          {
+            "node": "Format Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": {
+    "templateId": "ana-lead-export",
+    "templateVersion": "2.0.0"
+  },
+  "tags": [
+    {
+      "name": "Ana",
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+    },
+    {
+      "name": "Leads",
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+    },
+    {
+      "name": "Multi-Institution",
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+    }
+  ]
+}

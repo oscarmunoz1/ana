@@ -1,0 +1,783 @@
+{
+  "name": "Ana - WhatsApp Handler",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "whatsapp-webhook",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-trigger",
+      "name": "Twilio Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [250, 300],
+      "webhookId": "ana-whatsapp"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse incoming Twilio webhook data\nconst body = $input.first().json.body;\n\nconst message = {\n  messageSid: body.MessageSid || '',\n  from: body.From || '',\n  body: body.Body || '',\n  numMedia: parseInt(body.NumMedia || '0', 10),\n  mediaUrls: [],\n  mediaContentTypes: [],\n  profileName: body.ProfileName || 'Usuario',\n  // Interactive message response\n  buttonPayload: body.ButtonPayload || null,\n  listId: body.ListId || null\n};\n\n// Extract media URLs if present\nfor (let i = 0; i < message.numMedia; i++) {\n  if (body[`MediaUrl${i}`]) message.mediaUrls.push(body[`MediaUrl${i}`]);\n  if (body[`MediaContentType${i}`]) message.mediaContentTypes.push(body[`MediaContentType${i}`]);\n}\n\n// Detect message type\nlet messageType = 'text';\nif (message.buttonPayload) {\n  messageType = 'button_response';\n} else if (message.listId) {\n  messageType = 'list_response';\n} else if (message.mediaContentTypes.some(t => t.startsWith('audio/'))) {\n  messageType = 'voice';\n} else if (message.mediaContentTypes.some(t => t.startsWith('image/'))) {\n  messageType = 'image';\n} else if (message.mediaContentTypes.some(t => t === 'application/pdf')) {\n  messageType = 'pdf';\n}\n\nreturn {\n  ...message,\n  messageType,\n  phoneNumber: message.from.replace('whatsapp:', ''),\n  timestamp: new Date().toISOString()\n};"
+      },
+      "id": "parse-message",
+      "name": "Parse Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "application": "{{ $env.AIRTABLE_BASE_ID }}",
+        "table": "Companies",
+        "filterByFormula": "={WhatsApp}='{{ $json.from }}'"
+      },
+      "id": "lookup-company",
+      "name": "Lookup Company",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2,
+      "position": [650, 300],
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "airtable-creds",
+          "name": "Airtable Token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Check if company exists and prepare context\nconst message = $('Parse Message').first().json;\nconst companyRecords = $input.first().json;\n\nlet company = null;\nlet isNewUser = true;\nlet conversationStep = 'chat';\n\nif (companyRecords && companyRecords.length > 0) {\n  company = companyRecords[0].fields;\n  company.id = companyRecords[0].id;\n  isNewUser = false;\n  \n  // Determine conversation step based on profile completeness\n  const hasBasicProfile = company.Nombre && company.Rubro && company.Departamento;\n  const hasProblems = company['Identified Problems'] && company['Identified Problems'].length > 0;\n  \n  if (hasBasicProfile && hasProblems) {\n    conversationStep = 'match';\n  } else if (hasBasicProfile) {\n    conversationStep = 'ficha';\n  }\n  \n  // Calculate profile completeness\n  const fields = ['Nombre', 'Rubro', 'Departamento', 'Empleados', 'Antiguedad', 'RUT'];\n  const filledFields = fields.filter(f => company[f]).length;\n  company.profileCompleteness = Math.round((filledFields / fields.length) * 100);\n}\n\nreturn {\n  ...message,\n  company,\n  isNewUser,\n  conversationStep,\n  profileCompleteness: company?.profileCompleteness || 0\n};"
+      },
+      "id": "prepare-context",
+      "name": "Prepare Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [850, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "voice-condition",
+              "leftValue": "={{ $json.messageType }}",
+              "rightValue": "voice",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "is-voice",
+      "name": "Is Voice Message?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1050, 300]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.mediaUrls[0] }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "options": {}
+      },
+      "id": "download-audio",
+      "name": "Download Audio",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1250, 200],
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "twilio-auth",
+          "name": "Twilio Basic Auth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "audio",
+        "operation": "transcribe",
+        "binaryPropertyName": "data",
+        "options": {
+          "language": "es"
+        }
+      },
+      "id": "whisper-transcribe",
+      "name": "Transcribe with Whisper",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1,
+      "position": [1450, 200],
+      "credentials": {
+        "openAiApi": {
+          "id": "openai-creds",
+          "name": "OpenAI API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Merge transcribed text with original message data\nconst originalMessage = $('Prepare Context').first().json;\nconst transcription = $input.first().json.text || '';\n\nreturn {\n  ...originalMessage,\n  body: transcription,\n  originalMessageType: 'voice',\n  wasTranscribed: true\n};"
+      },
+      "id": "merge-transcription",
+      "name": "Merge Transcription",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1650, 200]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "mergeByFields": {
+          "values": []
+        },
+        "options": {}
+      },
+      "id": "merge-paths",
+      "name": "Merge Paths",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [1850, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Extract user intent from message with multi-institution support\nconst message = $input.first().json;\nconst text = message.body.toLowerCase();\nconst buttonPayload = message.buttonPayload;\nconst listId = message.listId;\n\nlet intent = 'general_question';\nlet entities = {};\nlet targetInstitution = null;\n\n// Handle interactive message responses\nif (buttonPayload) {\n  if (buttonPayload.startsWith('program_')) {\n    intent = 'program_selection';\n    entities.selectedProgramId = buttonPayload.replace('program_', '');\n  } else if (buttonPayload === 'yes_consent') {\n    intent = 'consent_given';\n  } else if (buttonPayload === 'no_consent') {\n    intent = 'consent_denied';\n  } else if (buttonPayload === 'more_info') {\n    intent = 'more_info_request';\n  } else if (buttonPayload === 'compare_programs') {\n    intent = 'comparison_request';\n  } else if (buttonPayload === 'contact_institution') {\n    intent = 'contact_institution';\n  }\n} else if (listId) {\n  intent = 'program_selection';\n  entities.selectedProgramId = listId;\n}\n// Text-based intent detection\nelse {\n  // Greeting detection\n  if (/^(hola|buenas|buen día|buenos días|hey|bo)/.test(text)) {\n    intent = 'greeting';\n  }\n  // Program search\n  else if (/(programa|apoyo|ayuda|subsidio|beneficio|fomento)/.test(text)) {\n    intent = 'program_search';\n  }\n  // Requirements query\n  else if (/(requisito|condición|necesito|califico|puedo postular)/.test(text)) {\n    intent = 'requirements_query';\n  }\n  // Company profile\n  else if (/(empresa|pyme|negocio|rubro|empleados|departamento)/.test(text)) {\n    intent = 'company_profile';\n  }\n  // Comparison request\n  else if (/(comparar|comparación|diferencia|cuál es mejor|opciones)/.test(text)) {\n    intent = 'comparison_request';\n  }\n  // Contact institution\n  else if (/(contactar|hablar|humano|asesor|llamar|comunicar)/.test(text)) {\n    intent = 'contact_institution';\n  }\n  // PDF request\n  else if (/(pdf|documento|descargar|resumen|informe)/.test(text)) {\n    intent = 'pdf_request';\n  }\n  // Problem identification\n  else if (/(problema|dificultad|necesidad|desafío|quiero|busco)/.test(text)) {\n    intent = 'problem_identification';\n  }\n}\n\n// Detect target institution\nif (/(ande|agencia nacional de desarrollo)/.test(text)) {\n  targetInstitution = 'ANDE';\n} else if (/(inefop|empleo|formación profesional|capacitación laboral)/.test(text)) {\n  targetInstitution = 'INEFOP';\n} else if (/(anii|innovación|investigación)/.test(text)) {\n  targetInstitution = 'ANII';\n}\n\n// Extract entities\nconst rubroMatch = text.match(/(alimento|tecnología|agro|manufactura|servicio|comercio|industria|software|turismo)/i);\nif (rubroMatch) entities.rubro = rubroMatch[1];\n\nconst deptMatch = text.match(/(montevideo|canelones|maldonado|salto|paysandú|colonia|san josé|florida|lavalleja|rocha|treinta y tres|cerro largo|rivera|tacuarembó|durazno|flores|soriano|río negro|artigas)/i);\nif (deptMatch) entities.departamento = deptMatch[1];\n\nconst empleadosMatch = text.match(/(\\d+)\\s*empleado/i);\nif (empleadosMatch) entities.empleados = parseInt(empleadosMatch[1], 10);\n\n// Detect problems mentioned\nconst problemKeywords = {\n  'exportar': 'ACCESO_MERCADOS',\n  'exportación': 'ACCESO_MERCADOS',\n  'internacional': 'ACCESO_MERCADOS',\n  'capacitar': 'CAPACITACION',\n  'capacitación': 'CAPACITACION',\n  'entrenar': 'CAPACITACION',\n  'financiar': 'FINANCIAMIENTO',\n  'financiamiento': 'FINANCIAMIENTO',\n  'crédito': 'FINANCIAMIENTO',\n  'préstamo': 'FINANCIAMIENTO',\n  'digital': 'DIGITALIZACION',\n  'tecnología': 'DIGITALIZACION',\n  'sistema': 'DIGITALIZACION',\n  'software': 'DIGITALIZACION',\n  'certificar': 'CERTIFICACION',\n  'certificación': 'CERTIFICACION',\n  'calidad': 'CERTIFICACION',\n  'innovar': 'INNOVACION',\n  'innovación': 'INNOVACION',\n  'investigación': 'INNOVACION'\n};\n\nconst detectedProblems = [];\nfor (const [keyword, problem] of Object.entries(problemKeywords)) {\n  if (text.includes(keyword) && !detectedProblems.includes(problem)) {\n    detectedProblems.push(problem);\n  }\n}\nif (detectedProblems.length > 0) {\n  entities.problems = detectedProblems;\n}\n\nreturn {\n  ...message,\n  intent,\n  entities,\n  targetInstitution,\n  processedAt: new Date().toISOString()\n};"
+      },
+      "id": "extract-intent",
+      "name": "Extract Intent",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2050, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "search-condition",
+              "leftValue": "={{ $json.intent }}",
+              "rightValue": "program_search",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "requirements-condition",
+              "leftValue": "={{ $json.intent }}",
+              "rightValue": "requirements_query",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "problem-condition",
+              "leftValue": "={{ $json.intent }}",
+              "rightValue": "problem_identification",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "id": "needs-rag",
+      "name": "Needs RAG Search?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [2250, 300]
+    },
+    {
+      "parameters": {
+        "workflowId": "rag-match-workflow",
+        "options": {}
+      },
+      "id": "call-rag",
+      "name": "Call RAG Match",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1,
+      "position": [2450, 200]
+    },
+    {
+      "parameters": {
+        "resource": "chat",
+        "model": "gpt-4o-mini",
+        "messages": {
+          "values": [
+            {
+              "content": "Sos Ana, una asistente virtual amigable que ayuda a PyMEs uruguayas a encontrar programas de apoyo de ANDE, INEFOP y ANII.\n\nUsá vos en lugar de tú. Sé cálida y cercana. Usá expresiones uruguayas como bárbaro, dale, ta.\n\nInstituciones que manejás:\n- ANDE: Agencia Nacional de Desarrollo - PyMEs, emprendimientos\n- INEFOP: Instituto Nacional de Empleo - Capacitación, empleo\n- ANII: Agencia Nacional de Innovación - Innovación, I+D\n\nContexto de programas:\n{{ $json.ragContext || 'No hay contexto específico disponible.' }}\n\nPerfil de empresa del usuario:\n{{ $json.company ? JSON.stringify($json.company) : 'Usuario nuevo, aún sin perfil' }}\n\nProblemas identificados del usuario:\n{{ $json.company?.['Identified Problems']?.join(', ') || 'Ninguno aún' }}\n\nPaso actual de la conversación: {{ $json.conversationStep }}\nIntención del usuario: {{ $json.intent }}\nEntidades detectadas: {{ JSON.stringify($json.entities) }}\nInstitución objetivo: {{ $json.targetInstitution || 'Todas' }}\n\nSi el usuario es nuevo, dale la bienvenida y preguntale sobre su empresa.\nSi ya tiene perfil, enfocate en sus necesidades específicas.\nSi detectás problemas, confirmá y sugerí programas relevantes.\nSiempre ofrecé opciones claras al usuario."
+            },
+            {
+              "content": "={{ $json.body }}",
+              "role": "user"
+            }
+          ]
+        },
+        "options": {
+          "maxTokens": 500,
+          "temperature": 0.8
+        }
+      },
+      "id": "generate-response",
+      "name": "Generate Response",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1,
+      "position": [2650, 300],
+      "credentials": {
+        "openAiApi": {
+          "id": "openai-creds",
+          "name": "OpenAI API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Prepare response with optional interactive elements\nconst intent = $('Extract Intent').first().json.intent;\nconst ragResults = $('Call RAG Match').first()?.json;\nconst responseText = $('Generate Response').first().json.message.content;\n\nlet interactiveMessage = null;\nlet shouldSendButtons = false;\nlet shouldSendList = false;\n\n// Add buttons/lists based on context\nif (intent === 'program_search' && ragResults?.matches?.length > 0) {\n  if (ragResults.matches.length <= 3) {\n    shouldSendButtons = true;\n    interactiveMessage = {\n      type: 'button',\n      body: responseText,\n      buttons: ragResults.matches.slice(0, 3).map((m, i) => ({\n        id: `program_${m.id}`,\n        title: m.programa.substring(0, 20)\n      }))\n    };\n  } else {\n    shouldSendList = true;\n    interactiveMessage = {\n      type: 'list',\n      body: responseText,\n      buttonText: 'Ver programas',\n      sections: [{\n        title: 'Programas recomendados',\n        rows: ragResults.matches.slice(0, 10).map(m => ({\n          id: m.id,\n          title: m.programa.substring(0, 24),\n          description: `${m.institution} - Score: ${Math.round(m.score * 100)}%`\n        }))\n      }]\n    };\n  }\n} else if (intent === 'program_selection' || intent === 'requirements_query') {\n  shouldSendButtons = true;\n  interactiveMessage = {\n    type: 'button',\n    body: responseText,\n    buttons: [\n      { id: 'more_info', title: 'Más información' },\n      { id: 'compare_programs', title: 'Comparar' },\n      { id: 'contact_institution', title: 'Contactar' }\n    ]\n  };\n} else if (intent === 'contact_institution') {\n  shouldSendButtons = true;\n  interactiveMessage = {\n    type: 'button',\n    body: responseText + '\\n\\n¿Autorizás que compartamos tus datos con la institución?',\n    buttons: [\n      { id: 'yes_consent', title: 'Sí, autorizo' },\n      { id: 'no_consent', title: 'No, gracias' }\n    ]\n  };\n}\n\nreturn {\n  responseText,\n  interactiveMessage,\n  shouldSendButtons,\n  shouldSendList,\n  useInteractive: shouldSendButtons || shouldSendList\n};"
+      },
+      "id": "prepare-response",
+      "name": "Prepare Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2850, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "interactive-check",
+              "leftValue": "={{ $json.useInteractive }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check-interactive",
+      "name": "Use Interactive?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [3050, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.twilio.com/2010-04-01/Accounts/{{ $env.TWILIO_ACCOUNT_SID }}/Messages.json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"From\": \"{{ $env.TWILIO_WHATSAPP_NUMBER }}\",\n  \"To\": \"{{ $('Parse Message').first().json.from }}\",\n  \"ContentSid\": \"{{ $json.interactiveMessage.type === 'button' ? $env.TWILIO_BUTTON_TEMPLATE_SID : $env.TWILIO_LIST_TEMPLATE_SID }}\",\n  \"ContentVariables\": {{ JSON.stringify({ body: $json.interactiveMessage.body, buttons: $json.interactiveMessage.buttons || [], sections: $json.interactiveMessage.sections || [] }) }}\n}",
+        "options": {}
+      },
+      "id": "send-interactive",
+      "name": "Send Interactive Message",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [3250, 200],
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "twilio-auth",
+          "name": "Twilio Basic Auth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "from": "={{ $env.TWILIO_WHATSAPP_NUMBER }}",
+        "to": "={{ $('Parse Message').first().json.from }}",
+        "message": "={{ $json.responseText }}"
+      },
+      "id": "send-whatsapp",
+      "name": "Send WhatsApp Response",
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [3250, 400],
+      "credentials": {
+        "twilioApi": {
+          "id": "twilio-creds",
+          "name": "Twilio API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "mergeByFields": {
+          "values": []
+        },
+        "options": {}
+      },
+      "id": "merge-send-paths",
+      "name": "Merge Send Paths",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [3450, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Update company profile with new entities and problems\nconst context = $('Extract Intent').first().json;\nconst entities = context.entities;\nconst company = context.company;\n\nlet shouldUpdateCompany = false;\nlet updateFields = {};\n\nif (company && company.id) {\n  // Update existing company with new entities\n  if (entities.rubro && !company.Rubro) {\n    updateFields.Rubro = entities.rubro;\n    shouldUpdateCompany = true;\n  }\n  if (entities.departamento && !company.Departamento) {\n    updateFields.Departamento = entities.departamento;\n    shouldUpdateCompany = true;\n  }\n  if (entities.empleados && !company.Empleados) {\n    updateFields.Empleados = entities.empleados;\n    shouldUpdateCompany = true;\n  }\n  \n  // Add new problems\n  if (entities.problems && entities.problems.length > 0) {\n    const existingProblems = company['Identified Problems'] || [];\n    const newProblems = [...new Set([...existingProblems, ...entities.problems])];\n    if (newProblems.length > existingProblems.length) {\n      updateFields['Identified Problems'] = newProblems;\n      shouldUpdateCompany = true;\n    }\n  }\n  \n  updateFields.Updated = new Date().toISOString();\n}\n\nreturn {\n  companyId: company?.id,\n  shouldUpdateCompany,\n  updateFields,\n  isNewUser: context.isNewUser\n};"
+      },
+      "id": "prepare-company-update",
+      "name": "Prepare Company Update",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [3650, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "update-check",
+              "leftValue": "={{ $json.shouldUpdateCompany }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "should-update-company",
+      "name": "Should Update Company?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [3850, 300]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "application": "{{ $env.AIRTABLE_BASE_ID }}",
+        "table": "Companies",
+        "id": "={{ $json.companyId }}",
+        "columns": {
+          "mappingMode": "autoMapInputData"
+        }
+      },
+      "id": "update-company",
+      "name": "Update Company",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2,
+      "position": [4050, 200],
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "airtable-creds",
+          "name": "Airtable Token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "mergeByFields": {
+          "values": []
+        },
+        "options": {}
+      },
+      "id": "merge-update-paths",
+      "name": "Merge Update Paths",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [4250, 300]
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "application": "{{ $env.AIRTABLE_BASE_ID }}",
+        "table": "Conversations",
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "WhatsApp": "={{ $('Parse Message').first().json.from }}",
+            "CompanyId": "={{ $('Extract Intent').first().json.company?.id || '' }}",
+            "UserMessage": "={{ $('Parse Message').first().json.body }}",
+            "AssistantMessage": "={{ $('Prepare Response').first().json.responseText }}",
+            "Intent": "={{ $('Extract Intent').first().json.intent }}",
+            "Entities": "={{ JSON.stringify($('Extract Intent').first().json.entities) }}",
+            "TargetInstitution": "={{ $('Extract Intent').first().json.targetInstitution || '' }}",
+            "ConversationStep": "={{ $('Extract Intent').first().json.conversationStep }}",
+            "WasTranscribed": "={{ $('Merge Paths').first().json.wasTranscribed || false }}",
+            "Created": "={{ new Date().toISOString() }}"
+          }
+        }
+      },
+      "id": "log-conversation",
+      "name": "Log to Airtable",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2,
+      "position": [4450, 300],
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "airtable-creds",
+          "name": "Airtable Token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Response></Response>",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/xml"
+              }
+            ]
+          }
+        }
+      },
+      "id": "respond-webhook",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [4650, 300]
+    }
+  ],
+  "connections": {
+    "Twilio Webhook": {
+      "main": [
+        [
+          {
+            "node": "Parse Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Message": {
+      "main": [
+        [
+          {
+            "node": "Lookup Company",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lookup Company": {
+      "main": [
+        [
+          {
+            "node": "Prepare Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Context": {
+      "main": [
+        [
+          {
+            "node": "Is Voice Message?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Voice Message?": {
+      "main": [
+        [
+          {
+            "node": "Download Audio",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Merge Paths",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Download Audio": {
+      "main": [
+        [
+          {
+            "node": "Transcribe with Whisper",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transcribe with Whisper": {
+      "main": [
+        [
+          {
+            "node": "Merge Transcription",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Transcription": {
+      "main": [
+        [
+          {
+            "node": "Merge Paths",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Paths": {
+      "main": [
+        [
+          {
+            "node": "Extract Intent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Intent": {
+      "main": [
+        [
+          {
+            "node": "Needs RAG Search?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs RAG Search?": {
+      "main": [
+        [
+          {
+            "node": "Call RAG Match",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Generate Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call RAG Match": {
+      "main": [
+        [
+          {
+            "node": "Generate Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Response": {
+      "main": [
+        [
+          {
+            "node": "Prepare Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Response": {
+      "main": [
+        [
+          {
+            "node": "Use Interactive?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Use Interactive?": {
+      "main": [
+        [
+          {
+            "node": "Send Interactive Message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send WhatsApp Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Interactive Message": {
+      "main": [
+        [
+          {
+            "node": "Merge Send Paths",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send WhatsApp Response": {
+      "main": [
+        [
+          {
+            "node": "Merge Send Paths",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge Send Paths": {
+      "main": [
+        [
+          {
+            "node": "Prepare Company Update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Company Update": {
+      "main": [
+        [
+          {
+            "node": "Should Update Company?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Should Update Company?": {
+      "main": [
+        [
+          {
+            "node": "Update Company",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Merge Update Paths",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Update Company": {
+      "main": [
+        [
+          {
+            "node": "Merge Update Paths",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Update Paths": {
+      "main": [
+        [
+          {
+            "node": "Log to Airtable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log to Airtable": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": {
+    "templateId": "ana-whatsapp-handler",
+    "templateVersion": "2.0.0"
+  },
+  "tags": [
+    {
+      "name": "Ana",
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+    },
+    {
+      "name": "WhatsApp",
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+    },
+    {
+      "name": "Multi-Institution",
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+    }
+  ]
+}

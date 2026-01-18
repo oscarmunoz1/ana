@@ -1,10 +1,11 @@
 /**
  * Pinecone Vector Database Client
- * Manages embeddings for ANDE program fichas
+ * Manages embeddings for program data from ANDE, INEFOP, and ANII
  */
 
 import { Pinecone } from '@pinecone-database/pinecone';
 import { createEmbedding } from './openai-client.js';
+import type { Institution, ProblemCategory, BillingRange } from './airtable-client.js';
 
 // Environment validation
 const PINECONE_API_KEY = process.env.PINECONE_API_KEY;
@@ -28,12 +29,15 @@ const index = pinecone.index(PINECONE_INDEX_NAME);
 
 export interface ProgramVector {
   id: string;
+  institution: string;                    // ANDE, INEFOP, or ANII
   programa: string;
   objetivos: string;
   beneficios: string[];
   condiciones: string[];
-  departamentos?: string[]; // Target departments if applicable
-  rubros?: string[]; // Target industries if applicable
+  targetProblems: string[];               // Problem categories this program addresses
+  targetBillingRange?: string[];          // Eligible billing ranges
+  departamentos?: string[];               // Target departments if applicable
+  rubros?: string[];                      // Target industries if applicable
 }
 
 export interface VectorMatch {
@@ -57,18 +61,27 @@ export interface QueryResult {
  */
 function createSearchableText(program: ProgramVector): string {
   const parts = [
-    `Programa: ${program.programa}`,
-    `Objetivos: ${program.objetivos}`,
-    `Beneficios: ${program.beneficios.join('. ')}`,
-    `Condiciones: ${program.condiciones.join('. ')}`,
+    `Institution: ${program.institution || 'ANDE'}`,
+    `Program: ${program.programa}`,
+    `Objectives: ${program.objetivos}`,
+    `Benefits: ${(program.beneficios || []).join('. ')}`,
+    `Conditions: ${(program.condiciones || []).join('. ')}`,
   ];
 
+  if (program.targetProblems?.length) {
+    parts.push(`Problems addressed: ${program.targetProblems.join(', ')}`);
+  }
+
+  if (program.targetBillingRange?.length) {
+    parts.push(`Billing eligibility: ${program.targetBillingRange.join(', ')}`);
+  }
+
   if (program.departamentos?.length) {
-    parts.push(`Departamentos: ${program.departamentos.join(', ')}`);
+    parts.push(`Departments: ${program.departamentos.join(', ')}`);
   }
 
   if (program.rubros?.length) {
-    parts.push(`Rubros: ${program.rubros.join(', ')}`);
+    parts.push(`Industries: ${program.rubros.join(', ')}`);
   }
 
   return parts.join('\n');
@@ -85,15 +98,20 @@ export async function upsertProgram(program: ProgramVector): Promise<void> {
   const searchableText = createSearchableText(program);
   const embedding = await createEmbedding(searchableText);
 
+  const institution = program.institution || 'ANDE';
+
   await index.upsert([
     {
       id: program.id,
       values: embedding,
       metadata: {
+        institution,
         programa: program.programa,
         objetivos: program.objetivos,
-        beneficios: program.beneficios,
-        condiciones: program.condiciones,
+        beneficios: program.beneficios || [],
+        condiciones: program.condiciones || [],
+        targetProblems: program.targetProblems || [],
+        targetBillingRange: program.targetBillingRange ?? [],
         departamentos: program.departamentos ?? [],
         rubros: program.rubros ?? [],
         searchableText,
@@ -101,7 +119,7 @@ export async function upsertProgram(program: ProgramVector): Promise<void> {
     },
   ]);
 
-  console.log(`✅ Upserted program: ${program.programa} (${program.id})`);
+  console.log(`✅ Upserted program: ${program.programa} (${institution})`);
 }
 
 /**
@@ -124,10 +142,13 @@ export async function upsertProgramsBatch(programs: ProgramVector[]): Promise<vo
           id: program.id,
           values: embedding,
           metadata: {
+            institution: program.institution,
             programa: program.programa,
             objetivos: program.objetivos,
             beneficios: program.beneficios,
             condiciones: program.condiciones,
+            targetProblems: program.targetProblems,
+            targetBillingRange: program.targetBillingRange ?? [],
             departamentos: program.departamentos ?? [],
             rubros: program.rubros ?? [],
             searchableText,
@@ -181,6 +202,9 @@ export async function queryProgramsForCompany(
     rubro?: string;
     departamento?: string;
     empleados?: number;
+    billing?: BillingRange;
+    identifiedProblems?: ProblemCategory[];
+    preferredInstitutions?: Institution[];
   },
   topK: number = 5
 ): Promise<QueryResult> {
@@ -188,20 +212,70 @@ export async function queryProgramsForCompany(
   const contextParts = [userQuery];
 
   if (companyContext.rubro) {
-    contextParts.push(`Rubro: ${companyContext.rubro}`);
+    contextParts.push(`Industry: ${companyContext.rubro}`);
   }
   if (companyContext.departamento) {
-    contextParts.push(`Ubicación: ${companyContext.departamento}`);
+    contextParts.push(`Location: ${companyContext.departamento}`);
   }
   if (companyContext.empleados) {
-    const size = companyContext.empleados <= 5 ? 'microempresa' :
-                 companyContext.empleados <= 20 ? 'pequeña empresa' : 'mediana empresa';
-    contextParts.push(`Tamaño: ${size} (${companyContext.empleados} empleados)`);
+    const size = companyContext.empleados <= 5 ? 'microenterprise' :
+                 companyContext.empleados <= 20 ? 'small business' : 'medium business';
+    contextParts.push(`Size: ${size} (${companyContext.empleados} employees)`);
+  }
+  if (companyContext.identifiedProblems?.length) {
+    contextParts.push(`Needs: ${companyContext.identifiedProblems.join(', ')}`);
   }
 
   const enhancedQuery = contextParts.join('. ');
 
-  return queryPrograms(enhancedQuery, { topK });
+  // Build filter for metadata
+  const filter: Record<string, unknown> = {};
+
+  // Filter by institution if preferred
+  if (companyContext.preferredInstitutions?.length) {
+    filter.institution = { $in: companyContext.preferredInstitutions };
+  }
+
+  // Filter by billing range if specified
+  if (companyContext.billing) {
+    filter.targetBillingRange = { $in: [companyContext.billing] };
+  }
+
+  return queryPrograms(enhancedQuery, {
+    topK,
+    filter: Object.keys(filter).length > 0 ? filter : undefined,
+  });
+}
+
+/**
+ * Query programs by problem category
+ */
+export async function queryProgramsByProblems(
+  problems: ProblemCategory[],
+  options?: {
+    topK?: number;
+    institution?: Institution;
+    billingRange?: BillingRange;
+  }
+): Promise<QueryResult> {
+  const query = `Programs that help with: ${problems.join(', ')}`;
+
+  const filter: Record<string, unknown> = {
+    targetProblems: { $in: problems },
+  };
+
+  if (options?.institution) {
+    filter.institution = options.institution;
+  }
+
+  if (options?.billingRange) {
+    filter.targetBillingRange = { $in: [options.billingRange] };
+  }
+
+  return queryPrograms(query, {
+    topK: options?.topK ?? 5,
+    filter,
+  });
 }
 
 /**

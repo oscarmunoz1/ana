@@ -11,7 +11,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Prepare data for PDF generation\nconst input = $input.first().json;\nconst matches = input.matches || [];\nconst companyName = input.companyName || 'PyME';\n\nif (matches.length === 0) {\n  throw new Error('No programs to compare');\n}\n\n// Format data for comparison table\nconst programs = matches.slice(0, 5).map((m, i) => ({\n  rank: i + 1,\n  nombre: m.programa || m.Programa,\n  score: m.matchScore || m.score,\n  objetivos: (m.objetivos || m.Objetivos || '').substring(0, 200),\n  beneficios: (m.beneficios || m.Beneficios || []).slice(0, 3),\n  requisitos: (m.requisitos || m.Requisitos || []).slice(0, 3),\n  ventana: `${m.ventanaInicio || m['Ventana Inicio'] || 'N/A'} - ${m.ventanaFin || m['Ventana Fin'] || 'N/A'}`\n}));\n\nreturn {\n  programs,\n  companyName,\n  generatedAt: new Date().toISOString(),\n  totalPrograms: programs.length\n};"
+        "jsCode": "// Prepare data for PDF generation with multi-institution support\nconst input = $input.first().json;\nconst matches = input.matches || [];\nconst company = input.company || {};\nconst companyName = company.Nombre || input.companyName || 'PyME';\n\nif (matches.length === 0) {\n  throw new Error('No programs to compare');\n}\n\n// Institution colors\nconst institutionColors = {\n  'ANDE': { primary: '#0066cc', secondary: '#e6f0ff', name: 'Agencia Nacional de Desarrollo' },\n  'INEFOP': { primary: '#28a745', secondary: '#e6f5e9', name: 'Instituto Nacional de Empleo y Formación Profesional' },\n  'ANII': { primary: '#6f42c1', secondary: '#f0e6ff', name: 'Agencia Nacional de Investigación e Innovación' }\n};\n\n// Format data for comparison table\nconst programs = matches.slice(0, 5).map((m, i) => {\n  const institution = m.institution || 'ANDE';\n  const colors = institutionColors[institution] || institutionColors['ANDE'];\n  \n  return {\n    rank: i + 1,\n    institution,\n    institutionFullName: colors.name,\n    institutionColor: colors.primary,\n    institutionBg: colors.secondary,\n    nombre: m.programa || m.Programa,\n    score: m.matchScore || m.score,\n    problemMatchCount: m.problemMatchCount || 0,\n    objetivos: (m.objetivos || m.Objetivos || '').substring(0, 200),\n    beneficios: (m.beneficios || m.Beneficios || []).slice(0, 3),\n    requisitos: (m.requisitos || m.Requisitos || []).slice(0, 3),\n    condiciones: (m.condiciones || m.Condiciones || []).slice(0, 3),\n    ventana: `${m.ventanaInicio || m['Ventana Inicio'] || 'N/A'} - ${m.ventanaFin || m['Ventana Fin'] || 'N/A'}`,\n    formaPostularse: m.formaPostularse || m['Forma Postularse'] || 'Consultar institución',\n    montoMaximo: m.montoMaximo || m['Monto Maximo'] || null,\n    duracion: m.duracion || m.Duracion || null,\n    contacto: m.contacto || m.Contacto || null\n  };\n});\n\n// Company profile summary\nconst companyProfile = {\n  nombre: companyName,\n  rut: company.RUT ? `${company.RUT.substring(0, 2)}****${company.RUT.slice(-2)}` : null,\n  rubro: company.Rubro || null,\n  departamento: company.Departamento || null,\n  empleados: company.Empleados || null,\n  billing: company.Billing || null,\n  problems: company['Identified Problems'] || [],\n  centroPyme: company['Centro PyME'] || input.centroPyme || null\n};\n\n// Group programs by institution\nconst byInstitution = {};\nfor (const p of programs) {\n  if (!byInstitution[p.institution]) byInstitution[p.institution] = [];\n  byInstitution[p.institution].push(p);\n}\n\nreturn {\n  programs,\n  byInstitution,\n  companyProfile,\n  generatedAt: new Date().toISOString(),\n  totalPrograms: programs.length,\n  institutionsIncluded: Object.keys(byInstitution)\n};"
       },
       "id": "prepare-data",
       "name": "Prepare Data",
@@ -21,7 +21,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Generate PDF using jsPDF\n// Note: In production, use a dedicated PDF service or n8n Code node with jsPDF\n\nconst data = $input.first().json;\nconst programs = data.programs;\n\n// Build HTML content for conversion\nconst html = `\n<!DOCTYPE html>\n<html>\n<head>\n  <meta charset=\"UTF-8\">\n  <style>\n    body { font-family: Arial, sans-serif; margin: 40px; color: #333; }\n    h1 { color: #0066cc; border-bottom: 2px solid #0066cc; padding-bottom: 10px; }\n    h2 { color: #444; margin-top: 30px; }\n    .program { border: 1px solid #ddd; padding: 20px; margin: 20px 0; border-radius: 8px; }\n    .program-header { display: flex; justify-content: space-between; align-items: center; }\n    .rank { background: #0066cc; color: white; padding: 5px 15px; border-radius: 20px; font-weight: bold; }\n    .score { color: #0066cc; font-size: 1.2em; font-weight: bold; }\n    .section { margin: 15px 0; }\n    .section-title { font-weight: bold; color: #666; }\n    .list { margin: 5px 0; padding-left: 20px; }\n    .list li { margin: 5px 0; }\n    .ventana { background: #f5f5f5; padding: 10px; border-radius: 4px; margin-top: 10px; }\n    .footer { margin-top: 40px; padding-top: 20px; border-top: 1px solid #ddd; font-size: 0.9em; color: #666; }\n  </style>\n</head>\n<body>\n  <h1>🎯 Comparación de Programas ANDE</h1>\n  <p>Recomendaciones personalizadas para: <strong>${data.companyName}</strong></p>\n  <p>Generado: ${new Date(data.generatedAt).toLocaleDateString('es-UY')}</p>\n  \n  <h2>Programas Recomendados (${programs.length})</h2>\n  \n  ${programs.map(p => `\n  <div class=\"program\">\n    <div class=\"program-header\">\n      <span class=\"rank\">#${p.rank}</span>\n      <span class=\"score\">${p.score}% compatible</span>\n    </div>\n    <h3>${p.nombre}</h3>\n    \n    <div class=\"section\">\n      <span class=\"section-title\">Objetivos:</span>\n      <p>${p.objetivos}...</p>\n    </div>\n    \n    <div class=\"section\">\n      <span class=\"section-title\">Beneficios:</span>\n      <ul class=\"list\">\n        ${p.beneficios.map(b => `<li>✅ ${b}</li>`).join('')}\n      </ul>\n    </div>\n    \n    <div class=\"section\">\n      <span class=\"section-title\">Requisitos principales:</span>\n      <ul class=\"list\">\n        ${p.requisitos.map(r => `<li>📋 ${r}</li>`).join('')}\n      </ul>\n    </div>\n    \n    <div class=\"ventana\">\n      📅 <strong>Ventana de postulación:</strong> ${p.ventana}\n    </div>\n  </div>\n  `).join('')}\n  \n  <div class=\"footer\">\n    <p>Este documento fue generado automáticamente por Ana, tu asistente de ANDE.</p>\n    <p>Para más información, contactá a ANDE: www.ande.org.uy</p>\n  </div>\n</body>\n</html>\n`;\n\nreturn {\n  html,\n  filename: `comparacion-programas-${Date.now()}.pdf`,\n  ...data\n};"
+        "jsCode": "// Generate PDF HTML with multi-institution support and Centro PYME\nconst data = $input.first().json;\nconst programs = data.programs;\nconst company = data.companyProfile;\n\n// Build HTML content for conversion\nconst html = `\n<!DOCTYPE html>\n<html>\n<head>\n  <meta charset=\"UTF-8\">\n  <style>\n    * { box-sizing: border-box; }\n    body { font-family: 'Segoe UI', Arial, sans-serif; margin: 0; padding: 40px; color: #333; background: #fff; }\n    \n    .header { text-align: center; margin-bottom: 40px; }\n    .header h1 { color: #333; margin-bottom: 10px; }\n    .header .subtitle { color: #666; font-size: 1.1em; }\n    \n    .company-section { background: #f8f9fa; padding: 25px; border-radius: 12px; margin-bottom: 30px; }\n    .company-section h2 { margin-top: 0; color: #333; border-bottom: 2px solid #0066cc; padding-bottom: 10px; }\n    .company-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; }\n    .company-item { padding: 10px; background: white; border-radius: 8px; }\n    .company-item .label { color: #666; font-size: 0.85em; margin-bottom: 5px; }\n    .company-item .value { font-weight: 600; color: #333; }\n    \n    .problems-section { background: #fff3cd; padding: 15px; border-radius: 8px; margin-top: 15px; }\n    .problems-section .label { color: #856404; font-weight: 600; margin-bottom: 8px; }\n    .problem-tag { display: inline-block; background: #ffeaa7; padding: 4px 10px; border-radius: 15px; margin: 3px; font-size: 0.85em; }\n    \n    .centro-pyme { background: #d4edda; padding: 15px; border-radius: 8px; margin-top: 15px; }\n    .centro-pyme .label { color: #155724; font-weight: 600; }\n    \n    .programs-section h2 { color: #333; margin: 30px 0 20px; }\n    \n    .program { border: 1px solid #e0e0e0; padding: 25px; margin: 20px 0; border-radius: 12px; background: white; }\n    .program-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 15px; }\n    .program-meta { display: flex; align-items: center; gap: 10px; }\n    .rank { padding: 5px 15px; border-radius: 20px; font-weight: bold; color: white; }\n    .institution-badge { padding: 5px 12px; border-radius: 15px; font-size: 0.85em; font-weight: 500; }\n    .score { font-size: 1.3em; font-weight: bold; }\n    .problem-match { font-size: 0.85em; color: #28a745; }\n    \n    .program-name { font-size: 1.3em; font-weight: 600; color: #333; margin: 10px 0; }\n    \n    .section { margin: 15px 0; }\n    .section-title { font-weight: 600; color: #555; margin-bottom: 8px; font-size: 0.95em; }\n    .section p { margin: 5px 0; line-height: 1.5; }\n    .list { margin: 5px 0; padding-left: 0; list-style: none; }\n    .list li { margin: 6px 0; padding-left: 20px; position: relative; }\n    .list li:before { content: '✓'; position: absolute; left: 0; color: #28a745; }\n    .list.requisitos li:before { content: '•'; color: #666; }\n    \n    .program-footer { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; margin-top: 20px; padding-top: 15px; border-top: 1px solid #eee; }\n    .footer-item { background: #f8f9fa; padding: 12px; border-radius: 8px; }\n    .footer-item .label { font-size: 0.8em; color: #666; margin-bottom: 4px; }\n    .footer-item .value { font-weight: 600; color: #333; }\n    \n    .document-footer { margin-top: 40px; padding-top: 25px; border-top: 2px solid #eee; text-align: center; color: #666; }\n    .document-footer p { margin: 5px 0; font-size: 0.9em; }\n    .document-footer .institutions { display: flex; justify-content: center; gap: 30px; margin-top: 15px; }\n    .document-footer .inst { padding: 8px 15px; border-radius: 20px; font-weight: 500; font-size: 0.85em; }\n    \n    @media print {\n      body { padding: 20px; }\n      .program { page-break-inside: avoid; }\n    }\n  </style>\n</head>\n<body>\n  <div class=\"header\">\n    <h1>📊 Comparación de Programas de Apoyo</h1>\n    <p class=\"subtitle\">Recomendaciones personalizadas basadas en tu perfil empresarial</p>\n  </div>\n  \n  <div class=\"company-section\">\n    <h2>🏢 Perfil de tu Empresa</h2>\n    <div class=\"company-grid\">\n      <div class=\"company-item\">\n        <div class=\"label\">Empresa</div>\n        <div class=\"value\">${company.nombre}</div>\n      </div>\n      ${company.rut ? `<div class=\"company-item\"><div class=\"label\">RUT</div><div class=\"value\">${company.rut}</div></div>` : ''}\n      ${company.rubro ? `<div class=\"company-item\"><div class=\"label\">Rubro</div><div class=\"value\">${company.rubro}</div></div>` : ''}\n      ${company.departamento ? `<div class=\"company-item\"><div class=\"label\">Ubicación</div><div class=\"value\">${company.departamento}</div></div>` : ''}\n      ${company.empleados ? `<div class=\"company-item\"><div class=\"label\">Empleados</div><div class=\"value\">${company.empleados}</div></div>` : ''}\n      ${company.billing ? `<div class=\"company-item\"><div class=\"label\">Facturación</div><div class=\"value\">${company.billing}</div></div>` : ''}\n    </div>\n    \n    ${company.problems.length > 0 ? `\n    <div class=\"problems-section\">\n      <div class=\"label\">🎯 Necesidades identificadas:</div>\n      <div>${company.problems.map(p => `<span class=\"problem-tag\">${p.replace('_', ' ')}</span>`).join('')}</div>\n    </div>\n    ` : ''}\n    \n    ${company.centroPyme ? `\n    <div class=\"centro-pyme\">\n      <div class=\"label\">📍 Centro PyME más cercano: ${company.centroPyme}</div>\n    </div>\n    ` : ''}\n  </div>\n  \n  <div class=\"programs-section\">\n    <h2>🎯 ${programs.length} Programas Recomendados</h2>\n    <p style=\"color: #666; margin-bottom: 20px;\">Ordenados por compatibilidad con tu perfil. Instituciones: ${data.institutionsIncluded.join(', ')}</p>\n    \n    ${programs.map(p => `\n    <div class=\"program\">\n      <div class=\"program-header\">\n        <div class=\"program-meta\">\n          <span class=\"rank\" style=\"background: ${p.institutionColor};\">#${p.rank}</span>\n          <span class=\"institution-badge\" style=\"background: ${p.institutionBg}; color: ${p.institutionColor};\">${p.institution}</span>\n        </div>\n        <div style=\"text-align: right;\">\n          <div class=\"score\" style=\"color: ${p.institutionColor};\">${p.score}%</div>\n          <div class=\"problem-match\">${p.problemMatchCount > 0 ? `✓ ${p.problemMatchCount} necesidades coinciden` : ''}</div>\n        </div>\n      </div>\n      \n      <div class=\"program-name\">${p.nombre}</div>\n      \n      <div class=\"section\">\n        <div class=\"section-title\">Objetivos</div>\n        <p>${p.objetivos}...</p>\n      </div>\n      \n      ${p.beneficios.length > 0 ? `\n      <div class=\"section\">\n        <div class=\"section-title\">Beneficios principales</div>\n        <ul class=\"list\">\n          ${p.beneficios.map(b => `<li>${b}</li>`).join('')}\n        </ul>\n      </div>\n      ` : ''}\n      \n      ${p.requisitos.length > 0 ? `\n      <div class=\"section\">\n        <div class=\"section-title\">Requisitos</div>\n        <ul class=\"list requisitos\">\n          ${p.requisitos.map(r => `<li>${r}</li>`).join('')}\n        </ul>\n      </div>\n      ` : ''}\n      \n      <div class=\"program-footer\">\n        <div class=\"footer-item\">\n          <div class=\"label\">📅 Ventana de postulación</div>\n          <div class=\"value\">${p.ventana}</div>\n        </div>\n        <div class=\"footer-item\">\n          <div class=\"label\">📝 Cómo postular</div>\n          <div class=\"value\">${p.formaPostularse}</div>\n        </div>\n        ${p.montoMaximo ? `\n        <div class=\"footer-item\">\n          <div class=\"label\">💰 Monto máximo</div>\n          <div class=\"value\">${p.montoMaximo}</div>\n        </div>\n        ` : ''}\n        ${p.duracion ? `\n        <div class=\"footer-item\">\n          <div class=\"label\">⏱️ Duración</div>\n          <div class=\"value\">${p.duracion}</div>\n        </div>\n        ` : ''}\n        ${p.contacto ? `\n        <div class=\"footer-item\" style=\"grid-column: span 2;\">\n          <div class=\"label\">📞 Contacto</div>\n          <div class=\"value\">${p.contacto}</div>\n        </div>\n        ` : ''}\n      </div>\n    </div>\n    `).join('')}\n  </div>\n  \n  <div class=\"document-footer\">\n    <p>Este documento fue generado automáticamente por <strong>Ana</strong>, tu asistente virtual de programas de apoyo.</p>\n    <p>Generado el ${new Date(data.generatedAt).toLocaleDateString('es-UY', { day: 'numeric', month: 'long', year: 'numeric' })}</p>\n    <div class=\"institutions\">\n      <span class=\"inst\" style=\"background: #e6f0ff; color: #0066cc;\">ANDE</span>\n      <span class=\"inst\" style=\"background: #e6f5e9; color: #28a745;\">INEFOP</span>\n      <span class=\"inst\" style=\"background: #f0e6ff; color: #6f42c1;\">ANII</span>\n    </div>\n  </div>\n</body>\n</html>\n`;\n\nreturn {\n  html,\n  filename: `comparacion-programas-${company.nombre.replace(/\\s+/g, '-').toLowerCase()}-${Date.now()}.pdf`,\n  ...data\n};"
       },
       "id": "generate-html",
       "name": "Generate HTML",
@@ -31,56 +31,13 @@
     },
     {
       "parameters": {
-        "method": "POST",
-        "url": "https://api.html2pdf.app/v1/generate",
-        "authentication": "genericCredentialType",
-        "genericAuthType": "httpHeaderAuth",
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={\n  \"html\": {{ JSON.stringify($json.html) }},\n  \"apiKey\": \"{{ $env.HTML2PDF_API_KEY }}\",\n  \"options\": {\n    \"format\": \"A4\",\n    \"margin\": {\n      \"top\": \"20mm\",\n      \"bottom\": \"20mm\",\n      \"left\": \"15mm\",\n      \"right\": \"15mm\"\n    }\n  }\n}",
-        "options": {
-          "response": {
-            "response": {
-              "responseFormat": "file"
-            }
-          }
-        }
+        "jsCode": "// Return HTML for PDF generation\n// For MVP, we return the data without file system access\n// HTML can be sent via email or converted client-side later\n\nconst data = $input.first().json;\nconst filename = data.filename.replace('.pdf', '.html');\n\nreturn {\n  success: true,\n  type: 'html',\n  filename,\n  htmlContent: data.html,\n  companyName: data.companyProfile.nombre,\n  companyDepartamento: data.companyProfile.departamento,\n  centroPyme: data.companyProfile.centroPyme,\n  programsCompared: data.totalPrograms,\n  institutionsIncluded: data.institutionsIncluded,\n  generatedAt: data.generatedAt,\n  message: `Comparación generada con ${data.totalPrograms} programas de ${data.institutionsIncluded.join(', ')}`\n};"
       },
-      "id": "convert-to-pdf",
-      "name": "Convert to PDF",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [850, 300]
-    },
-    {
-      "parameters": {
-        "operation": "upload",
-        "binaryPropertyName": "data",
-        "options": {
-          "acl": "public-read"
-        }
-      },
-      "id": "upload-s3",
-      "name": "Upload to Storage",
-      "type": "n8n-nodes-base.s3",
-      "typeVersion": 1,
-      "position": [1050, 300],
-      "credentials": {
-        "s3": {
-          "id": "s3-creds",
-          "name": "AWS S3"
-        }
-      }
-    },
-    {
-      "parameters": {
-        "jsCode": "// Return the PDF URL\nconst uploadResult = $input.first().json;\nconst originalData = $('Prepare Data').first().json;\n\nreturn {\n  success: true,\n  pdfUrl: uploadResult.url || uploadResult.Location,\n  filename: $('Generate HTML').first().json.filename,\n  companyName: originalData.companyName,\n  programsCompared: originalData.totalPrograms,\n  generatedAt: originalData.generatedAt\n};"
-      },
-      "id": "format-output",
-      "name": "Format Output",
+      "id": "return-result",
+      "name": "Return Result",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1250, 300]
+      "position": [850, 300]
     }
   ],
   "connections": {
@@ -110,29 +67,7 @@
       "main": [
         [
           {
-            "node": "Convert to PDF",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Convert to PDF": {
-      "main": [
-        [
-          {
-            "node": "Upload to Storage",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Upload to Storage": {
-      "main": [
-        [
-          {
-            "node": "Format Output",
+            "node": "Return Result",
             "type": "main",
             "index": 0
           }
@@ -146,7 +81,7 @@
   "staticData": null,
   "meta": {
     "templateId": "ana-pdf-generation",
-    "templateVersion": "1.0.0"
+    "templateVersion": "2.1.0"
   },
   "tags": [
     {
@@ -156,6 +91,11 @@
     },
     {
       "name": "PDF",
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+    },
+    {
+      "name": "Multi-Institution",
       "createdAt": "2026-01-01T00:00:00.000Z",
       "updatedAt": "2026-01-01T00:00:00.000Z"
     }

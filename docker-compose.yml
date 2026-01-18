@@ -72,6 +72,7 @@ services:
       PINECONE_API_KEY: ${PINECONE_API_KEY:-}
       PINECONE_INDEX_NAME: ${PINECONE_INDEX_NAME:-ana-programs}
       PINECONE_ENVIRONMENT: ${PINECONE_ENVIRONMENT:-}
+      PINECONE_HOST: ${PINECONE_HOST:-}
       ANDE_EMAIL: ${ANDE_EMAIL:-}
     volumes:
       # n8n data persistence
@@ -80,12 +81,43 @@ services:
       - ./scripts:/app/scripts:ro
       # Mount data folder for PDF processing
       - ./data:/app/data
+      # Mount workflows for import
+      - ./workflows:/app/workflows:ro
     ports:
       - "5678:5678"
     networks:
       - ana-network
     healthcheck:
       test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:5678/healthz"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Session API for WhatsApp conversation state
+  session-api:
+    image: node:20-alpine
+    container_name: ana-session-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    working_dir: /home/node/app
+    command: sh -c "cp /scripts/session-api.js . && npm init -y && npm install pg && node session-api.js"
+    environment:
+      DB_POSTGRESDB_HOST: postgres
+      DB_POSTGRESDB_PORT: 5432
+      DB_POSTGRESDB_DATABASE: ${DB_POSTGRESDB_DATABASE:-n8n_ana}
+      DB_POSTGRESDB_USER: ${DB_POSTGRESDB_USER:-n8n_user}
+      DB_POSTGRESDB_PASSWORD: ${DB_POSTGRESDB_PASSWORD:-n8n_password}
+      SESSION_API_PORT: 3001
+    volumes:
+      - ./scripts:/scripts:ro
+    ports:
+      - "3001:3001"
+    networks:
+      - ana-network
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:3001/health"]
       interval: 30s
       timeout: 10s
       retries: 3

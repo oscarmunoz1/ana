@@ -1,68 +1,72 @@
-# Documentación de Workflows n8n
+# n8n Workflows Documentation
 
-## Visión General
+## Overview
 
-Ana utiliza 5 workflows de n8n para manejar diferentes aspectos del sistema:
+Ana uses 5 n8n workflows to handle different aspects of the system:
 
-| Workflow | Trigger | Descripción |
+| Workflow | Trigger | Description |
 |----------|---------|-------------|
-| WhatsApp Handler | Webhook | Maneja mensajes entrantes |
-| RAG Match | Interno | Búsqueda semántica |
-| PDF Ingestion | Schedule/Manual | Extrae datos de PDFs |
-| PDF Generation | Interno | Genera comparaciones |
-| Lead Export | Interno | Envía leads a ANDE |
+| WhatsApp Handler | Webhook | Handles incoming messages |
+| RAG Match | Internal | Semantic search and matching |
+| PDF Ingestion | Schedule/Manual | Extracts data from PDFs |
+| PDF Generation | Internal | Creates comparison documents |
+| Lead Export | Internal | Sends leads to institutions |
 
 ## 1. WhatsApp Handler
 
-**Archivo:** `workflows/whatsapp-handler.workflow.json`
+**File:** `workflows/whatsapp-handler.workflow.json`
 
 ### Trigger
 - Webhook POST `/webhook/whatsapp-webhook`
-- Recibe: datos de Twilio (MessageSid, From, Body, Media*)
+- Receives: Twilio data (MessageSid, From, Body, Media*)
 
-### Flujo
+### Flow
 
 ```
 Twilio Webhook
       │
       ▼
-Parse Message ──── Detecta tipo (texto/voz/imagen/pdf)
+Parse Message ──── Detect type (text/voice/image/pdf)
       │
       ▼
-¿Es voz? ────Yes───▶ Download Audio ─▶ Whisper ─▶ Merge
+Is voice? ────Yes───▶ Download Audio ─▶ Whisper ─▶ Merge
       │
      No
       │
       ▼
-Extract Intent ──── Detecta intención y entidades
+Extract Intent ──── Detect intent, entities, and problems
       │
       ▼
-¿Necesita RAG? ──Yes──▶ Call RAG Match
+Update Company Profile ──── Add identified problems
+      │
+      ▼
+Needs RAG? ──Yes──▶ Call RAG Match
       │
      No
       │
       ▼
-Generate Response ──── GPT genera respuesta
+Generate Response ──── GPT generates response
       │
       ▼
-Send WhatsApp ──── Envía vía Twilio
+Send WhatsApp ──── Send via Twilio
       │
       ▼
-Log to Airtable ──── Guarda conversación
+Log to Airtable ──── Save conversation
 ```
 
-### Intenciones Detectadas
+### Detected Intents
 
-| Intent | Trigger | Acción |
-|--------|---------|--------|
-| greeting | "hola", "buenas" | Saludo + menú |
-| program_search | "programa", "apoyo" | RAG search |
+| Intent | Triggers | Action |
+|--------|----------|--------|
+| greeting | "hola", "buenas", "hi" | Greeting + menu |
+| program_search | "programa", "apoyo", "help" | RAG search |
 | requirements_query | "requisitos", "califico" | RAG search |
-| company_profile | "empresa", "empleados" | Recopilar datos |
+| company_profile | "empresa", "empleados" | Collect data |
 | comparison_request | "comparar", "opciones" | PDF Generation |
-| contact_ande | "contactar", "humano" | Lead Export |
+| contact_institution | "contactar", "humano" | Lead Export |
+| problem_identification | "necesito", "problema" | Update profile problems |
 
-### Variables de Entrada (Webhook)
+### Input Variables (Webhook)
 
 ```json
 {
@@ -74,13 +78,14 @@ Log to Airtable ──── Guarda conversación
 }
 ```
 
-### Variables de Salida
+### Output Variables
 
 ```json
 {
   "status": "sent",
   "messageSid": "SMxxxx",
   "intent": "greeting",
+  "identifiedProblems": ["financing", "export"],
   "responseTime": 1234
 }
 ```
@@ -89,62 +94,70 @@ Log to Airtable ──── Guarda conversación
 
 ## 2. RAG Match
 
-**Archivo:** `workflows/rag-match.workflow.json`
+**File:** `workflows/rag-match.workflow.json`
 
 ### Trigger
-- Llamado por WhatsApp Handler
+- Called by WhatsApp Handler
 - Execute Workflow node
 
-### Flujo
+### Flow
 
 ```
 Workflow Trigger
       │
       ▼
-Prepare Query ──── Enriquece con contexto de empresa
+Prepare Query ──── Enrich with company context and problems
       │
       ▼
 Create Embedding ──── OpenAI text-embedding-3-small
       │
       ▼
-Query Pinecone ──── Busca top-5 similares
+Query Pinecone ──── Search top-5 similar, filter by billing
       │
       ▼
-Fetch Airtable ──── Obtiene datos completos
+Fetch Airtable ──── Get complete program data
       │
       ▼
-Merge Data ──── Combina scores + detalles
+Merge Data ──── Combine scores + details
       │
       ▼
-Rerank & Explain ──── GPT reordena y explica
+Filter by Institution ──── Apply institution preferences if any
+      │
+      ▼
+Rerank & Explain ──── GPT reorders and explains matches
       │
       ▼
 Format Output
 ```
 
-### Variables de Entrada
+### Input Variables
 
 ```json
 {
-  "body": "programa para exportar alimentos",
+  "query": "programa para exportar alimentos",
   "entities": {
     "rubro": "alimentos",
     "departamento": "Montevideo"
   },
+  "identifiedProblems": ["export", "certification"],
+  "billingRange": "200k_500k",
+  "preferredInstitutions": ["ANDE", "ANII"],
   "topK": 5
 }
 ```
 
-### Variables de Salida
+### Output Variables
 
 ```json
 {
-  "ragContext": "Te recomiendo el programa...",
+  "ragContext": "Based on your profile, I recommend...",
   "matches": [
     {
       "id": "recXXX",
+      "institution": "ANDE",
       "programa": "Check Exportador",
       "score": 92,
+      "matchReason": "Matches your export needs and billing range",
       "objetivos": "...",
       "beneficios": ["..."],
       "requisitos": ["..."]
@@ -158,36 +171,42 @@ Format Output
 
 ## 3. PDF Ingestion
 
-**Archivo:** `workflows/pdf-ingestion.workflow.json`
+**File:** `workflows/pdf-ingestion.workflow.json`
 
 ### Triggers
-- **Schedule**: Lunes 6:00 AM (Montevideo)
+- **Schedule**: Mondays at 6:00 AM (Montevideo timezone)
 - **Webhook**: POST `/webhook/ingest-pdf`
 
-### Flujo
+### Flow
 
 ```
 Trigger (Schedule/Manual)
       │
       ▼
-List PDF Files ──── Lee /data/*.pdf
+List PDF Files ──── Read /data/*.pdf
       │
       ▼
-Filter PDFs ──── Solo archivos .pdf
+Filter PDFs ──── Only .pdf files
       │
       ▼
-Read PDF ──── Carga archivo
+Read PDF ──── Load file
       │
       ▼
 Extract with Script ──── npx tsx pdf-ingestion.ts
       │
       ▼
-Parse Output ──── JSON de stdout
+Parse Output ──── JSON from stdout
       │
       ▼
-¿Éxito? ──No──▶ Log Error
+Success? ──No──▶ Log Error
       │
      Yes
+      │
+      ▼
+Detect Institution ──── Identify ANDE/INEFOP/ANII
+      │
+      ▼
+Map Problem Categories ──── Assign targetProblems
       │
       ▼
 Save to Airtable ──── Upsert Program
@@ -196,34 +215,37 @@ Save to Airtable ──── Upsert Program
 Create Embedding ──── OpenAI
       │
       ▼
-Save to Pinecone ──── Upsert vector
+Save to Pinecone ──── Upsert vector with metadata
       │
       ▼
 Log Success
 ```
 
-### Campos Extraídos
+### Extracted Fields
 
 ```json
 {
+  "institution": "ANDE",
   "programa": "Check RUNAEV",
-  "objetivos": "Apoyo técnico para registro sanitario...",
+  "objetivos": "Technical support for sanitary registration...",
   "ventanaPostulacion": {
     "inicio": "01/02/2025",
     "fin": "30/06/2025"
   },
   "condicionesPostulante": [
-    "PyME del sector alimentos",
-    "Registro en DILAVE"
+    "Food sector SME",
+    "DILAVE registration"
   ],
   "beneficios": [
-    "10 horas de consultoría",
-    "Cobertura del 80%"
+    "10 hours of consulting",
+    "80% coverage"
   ],
   "requisitos": [
-    "RUT vigente",
-    "Al día con BPS/DGI"
-  ]
+    "Valid RUT",
+    "Current with BPS/DGI"
+  ],
+  "targetProblems": ["certification", "formalization"],
+  "targetBillingRange": ["under_50k", "50k_200k", "200k_500k"]
 }
 ```
 
@@ -231,49 +253,51 @@ Log Success
 
 ## 4. PDF Generation
 
-**Archivo:** `workflows/pdf-generation.workflow.json`
+**File:** `workflows/pdf-generation.workflow.json`
 
 ### Trigger
-- Llamado por WhatsApp Handler
+- Called by WhatsApp Handler
 - Execute Workflow node
 
-### Flujo
+### Flow
 
 ```
 Workflow Trigger
       │
       ▼
-Prepare Data ──── Formatea programas para comparación
+Prepare Data ──── Format programs for comparison
       │
       ▼
-Generate HTML ──── Template con estilos
+Generate HTML ──── Template with styles
       │
       ▼
-Convert to PDF ──── API html2pdf.app
+Convert to PDF ──── html2pdf.app API
       │
       ▼
-Upload to S3 ──── Almacenamiento público
+Upload to S3 ──── Public storage
       │
       ▼
-Format Output ──── URL del PDF
+Format Output ──── PDF URL
 ```
 
-### Variables de Entrada
+### Input Variables
 
 ```json
 {
   "matches": [...],
-  "companyName": "Alimentos del Sur S.A."
+  "companyName": "Alimentos del Sur S.A.",
+  "identifiedProblems": ["export", "certification"]
 }
 ```
 
-### Variables de Salida
+### Output Variables
 
 ```json
 {
   "success": true,
-  "pdfUrl": "https://s3.../comparacion-123.pdf",
-  "programsCompared": 5
+  "pdfUrl": "https://s3.../comparison-123.pdf",
+  "programsCompared": 5,
+  "institutions": ["ANDE", "ANII"]
 }
 ```
 
@@ -281,37 +305,40 @@ Format Output ──── URL del PDF
 
 ## 5. Lead Export
 
-**Archivo:** `workflows/lead-export.workflow.json`
+**File:** `workflows/lead-export.workflow.json`
 
 ### Trigger
-- Llamado por WhatsApp Handler
+- Called by WhatsApp Handler
 - Execute Workflow node
 
-### Flujo
+### Flow
 
 ```
 Workflow Trigger
       │
       ▼
-Validate Consent ──── Verifica consentimiento
+Validate Consent ──── Verify user consent
       │
       ▼
-Anonymize Data ──── Enmascara RUT y teléfono
+Anonymize Data ──── Mask RUT and phone
       │
       ▼
-Log Lead ──── Guarda en Airtable (anonimizado)
+Log Lead ──── Save to Airtable (anonymized)
       │
       ▼
-Send to ANDE ──── Email con datos completos
+Determine Institution ──── Based on matched programs
       │
       ▼
-Update Status ──── Marca como "sent"
+Send to Institution ──── Email with complete data
+      │
+      ▼
+Update Status ──── Mark as "sent"
       │
       ▼
 Format Output
 ```
 
-### Variables de Entrada
+### Input Variables
 
 ```json
 {
@@ -320,74 +347,87 @@ Format Output
   "rut": "123456789012",
   "programInterest": "Check Exportador",
   "matchScore": 92,
+  "identifiedProblems": ["export", "certification"],
+  "targetInstitution": "ANDE",
   "consentGiven": true
 }
 ```
 
-### Variables de Salida
+### Output Variables
 
 ```json
 {
   "success": true,
   "leadId": "LEAD-1234567890",
-  "message": "Lead enviado exitosamente a ANDE"
+  "institution": "ANDE",
+  "message": "Lead successfully sent to ANDE"
 }
 ```
 
 ---
 
-## Importar Workflows
+## Importing Workflows
 
-### Desde n8n UI
+### From n8n UI
 
-1. Abrir n8n (http://localhost:5678)
-2. Ir a **Workflows** → **Import from File**
-3. Seleccionar archivo JSON
-4. Configurar credenciales
+1. Open n8n (http://localhost:5678)
+2. Go to **Workflows** → **Import from File**
+3. Select JSON file
+4. Configure credentials
 
-### Credenciales Requeridas
+### Required Credentials
 
-| Credential | Tipo | Usado en |
-|------------|------|----------|
+| Credential | Type | Used In |
+|------------|------|---------|
 | OpenAI API | API Key | RAG, WhatsApp |
 | Twilio | API + Auth Token | WhatsApp |
-| Airtable | Personal Access Token | Todos |
+| Airtable | Personal Access Token | All |
 | Pinecone | API Key | RAG, Ingestion |
-| SMTP | Usuario + Password | Lead Export |
-| S3 (opcional) | Access Key | PDF Generation |
+| SMTP | Username + Password | Lead Export |
+| S3 (optional) | Access Key | PDF Generation |
 
-### Configurar Credenciales en n8n
+### Configuring Credentials in n8n
 
-1. Ir a **Settings** → **Credentials**
+1. Go to **Settings** → **Credentials**
 2. Click **Add Credential**
-3. Seleccionar tipo (ej: "OpenAI API")
-4. Ingresar valores de `.env`
-5. Guardar
+3. Select type (e.g., "OpenAI API")
+4. Enter values from `.env`
+5. Save
 
 ---
 
 ## Troubleshooting
 
-### Webhook no recibe mensajes
+### Webhook Not Receiving Messages
 
-- Verificar URL en Twilio console
-- Verificar que n8n está accesible públicamente
-- Revisar logs de n8n
+- Verify URL in Twilio console
+- Check that n8n is publicly accessible
+- Review n8n logs
+- Verify Twilio signature validation
 
-### RAG devuelve resultados incorrectos
+### RAG Returns Incorrect Results
 
-- Verificar embeddings en Pinecone console
-- Ejecutar `npx tsx scripts/vector-store.ts sync`
-- Revisar metadata de vectores
+- Check embeddings in Pinecone console
+- Run `npx tsx scripts/vector-store.ts sync`
+- Review vector metadata
+- Verify billing range filters
 
-### PDF no se genera
+### PDF Not Generating
 
-- Verificar API key de html2pdf.app
-- Revisar límites de tamaño de HTML
-- Usar fallback a jsPDF local
+- Verify html2pdf.app API key
+- Check HTML size limits
+- Use local jsPDF fallback
+- Review template syntax
 
-### Lead no llega a ANDE
+### Lead Not Reaching Institution
 
-- Verificar configuración SMTP
-- Revisar logs de n8n execution
-- Verificar email no en spam
+- Verify SMTP configuration
+- Check n8n execution logs
+- Verify email not in spam
+- Review institution contact addresses
+
+### Problem Categories Not Matching
+
+- Verify problem detection in intent extraction
+- Check targetProblems mapping in PDF ingestion
+- Review company profile update logic
