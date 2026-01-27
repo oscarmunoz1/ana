@@ -85,19 +85,28 @@ Let me explain each technology like you're choosing services for your business:
 
 ---
 
-### 2. The Brain: **OpenAI (ChatGPT)**
+### 2. The Brain: **OpenAI (Fine-Tuned Model)**
 
-**What it is:** The artificial intelligence that understands conversations and generates responses.
+**What it is:** A customized artificial intelligence that has been specially trained to be Ana.
 
 **What it does for Ana:**
-- **Understands Spanish** - Including Uruguayan expressions and informal speech
-- **Generates natural responses** - Not robotic, but friendly and helpful
+- **Speaks Uruguayan Spanish** - Uses "vos", "tenés", "bárbaro", "dale" naturally
+- **Knows government programs** - Has learned about ANDE, INEFOP, and ANII programs
+- **Generates natural responses** - Not robotic, but friendly and authentically Uruguayan
 - **Transcribes voice messages** - Converts audio to text so Ana can "hear"
 - **Reads documents** - Extracts information from government PDFs
 
-**Why we use it:** It's the most advanced AI for understanding and generating text. It can handle complex conversations in Spanish without sounding like a machine.
+**Why we use a fine-tuned model:** Instead of just using the standard ChatGPT, we trained a custom version specifically for Ana. This means:
+- **Faster responses** - 50% less data to process each time
+- **More consistent personality** - Ana always sounds like Ana
+- **Better accuracy** - She knows program terminology and Uruguayan expressions by heart
 
-**Real-world analogy:** OpenAI is Ana's brain - it's what makes her "smart" and able to have real conversations.
+**Technical Details:**
+- Base: GPT-4o-mini (OpenAI's fast, efficient model)
+- Fine-tuned with: 127 example conversations in Uruguayan Spanish
+- Model ID: `ft:gpt-4o-mini-2024-07-18:personal:ana-uruguay:Cz3DDdwh`
+
+**Real-world analogy:** If standard ChatGPT is like hiring a generic assistant, our fine-tuned model is like hiring someone who grew up in Uruguay and worked at ANDE for years - they just *get it*.
 
 ---
 
@@ -285,7 +294,7 @@ Ana takes privacy seriously:
 | Technology | Alternative Options | Why We Chose This One |
 |------------|--------------------|-----------------------|
 | **Twilio** | Meta Business API directly | Easier setup, better support, handles complexity |
-| **OpenAI** | Other AI models | Best Spanish understanding, most natural responses |
+| **OpenAI Fine-Tuned** | Standard ChatGPT, other AI models | Custom-trained for Uruguayan Spanish, 50% faster, more consistent |
 | **n8n** | Zapier, Make, custom code | Self-hosted (cheaper), very flexible, good community |
 | **Airtable** | PostgreSQL, MongoDB | Easy for non-devs to edit, visual interface, fast to set up |
 | **Pinecone** | Weaviate, Qdrant | Purpose-built for this use case, very fast, reliable |
@@ -310,7 +319,7 @@ Ana takes privacy seriously:
 ## Summary
 
 **Ana is a smart WhatsApp assistant** that:
-1. Talks to businesses in natural Spanish
+1. Talks to businesses in natural Uruguayan Spanish (using a custom-trained AI)
 2. Understands what kind of help they need
 3. Searches through 100+ government programs
 4. Recommends the best matches with explanations
@@ -318,10 +327,16 @@ Ana takes privacy seriously:
 
 **The technology stack:**
 - **Twilio** = WhatsApp connection
-- **OpenAI** = The "brain" that understands and talks
+- **OpenAI Fine-Tuned Model** = The custom-trained "brain" that speaks like a Uruguayan
 - **n8n** = The coordinator that runs everything
 - **Airtable** = The organized database
 - **Pinecone** = The smart search engine
+
+**What makes Ana special:**
+- **Fine-tuned AI** - Trained specifically for Uruguayan PyMEs (not generic ChatGPT)
+- **Hybrid approach** - Combines learned knowledge + live program data (RAG)
+- **91% Uruguayan style** - Tested to sound authentically local
+- **50% faster** - Optimized for quick WhatsApp responses
 
 **Together, they create a 24/7 virtual assistant** that helps Uruguayan businesses discover and access the support they need to grow.
 

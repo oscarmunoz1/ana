@@ -25,7 +25,7 @@ import { upsertProgram as upsertProgramToVector, type ProgramVector } from './ut
 const InstitutionSchema = z.enum(['ANDE', 'INEFOP', 'ANII']);
 
 /**
- * Valid problem categories for matching
+ * Valid problem categories for matching (English for LLM extraction)
  */
 const ProblemCategorySchema = z.enum([
   'financing',
@@ -38,6 +38,29 @@ const ProblemCategorySchema = z.enum([
   'formalization',
   'other',
 ]);
+
+/**
+ * Mapping from English lowercase to Spanish uppercase
+ * This ensures consistency with n8n workflow's LLM extraction format
+ */
+const problemCategoryMapping: Record<string, string> = {
+  'financing': 'FINANCIAMIENTO',
+  'digitalization': 'DIGITALIZACION',
+  'export': 'EXPORTACION',
+  'certification': 'CERTIFICACION',
+  'training': 'CAPACITACION',
+  'innovation': 'INNOVACION',
+  'sustainability': 'SOSTENIBILIDAD',
+  'formalization': 'FORMALIZACION',
+  'other': 'OTRO',
+};
+
+/**
+ * Normalize targetProblems from English lowercase to Spanish uppercase
+ */
+function normalizeTargetProblems(problems: string[]): string[] {
+  return problems.map(p => problemCategoryMapping[p] || p.toUpperCase());
+}
 
 /**
  * Valid billing ranges for eligibility
@@ -72,6 +95,23 @@ export const FichaSchema = z.object({
   contacto: z.string().optional().describe('Contact information'),
   categorias: z.array(z.string()).optional().describe('Target industries or sectors'),
   departamentos: z.array(z.string()).optional().describe('Target departments if regional'),
+  // Comprehensive financial fields
+  contrapartida: z.string().optional().describe('Counter-part contribution required from beneficiary (e.g., 20% in cash)'),
+  aporteEquipoDedicacion: z.string().optional().describe('Payment to team for dedication - often up to 50% without expense reports'),
+  gastosReconocidos: z.array(z.string()).optional().describe('List of recognized/eligible expenses'),
+  gastosExcluidos: z.array(z.string()).optional().describe('List of excluded/ineligible expenses'),
+  negociosExcluidos: z.array(z.string()).optional().describe('Business types excluded from program'),
+  cronogramaDesembolsos: z.array(z.string()).optional().describe('Disbursement schedule (e.g., 70% first, 30% final)'),
+  videoPitch: z.string().optional().describe('Video pitch requirement if any'),
+  criteriosEvaluacion: z.array(z.string()).optional().describe('Evaluation criteria and scoring'),
+  pagoIPE: z.string().optional().describe('Payment to supporting institution (IPE) if applicable'),
+  etapasProyecto: z.array(z.string()).optional().describe('Project stages/phases'),
+  plazosEjecucion: z.string().optional().describe('Execution deadlines and timeline'),
+  // Additional important fields
+  evaluacionIntermedia: z.array(z.string()).optional().describe('Intermediate evaluation criteria and indicators'),
+  urlsRelevantes: z.array(z.string()).optional().describe('Important URLs mentioned (portals, forms, IPE lists)'),
+  definicionesEspeciales: z.array(z.string()).optional().describe('Special definitions (e.g., woman-led, innovation scope)'),
+  restriccionesFinancieras: z.array(z.string()).optional().describe('Financial restrictions (e.g., max 50% before intermediate eval)'),
 });
 
 export type Ficha = z.infer<typeof FichaSchema>;
@@ -84,21 +124,77 @@ const EXTRACTION_SYSTEM_PROMPT = `You are an expert in analyzing Uruguayan gover
 
 Your task is to extract COMPREHENSIVE structured information from PDF program documents.
 
-CRITICAL EXTRACTION RULES:
-1. Extract ALL information - be thorough, not summarizing
+CRITICAL EXTRACTION RULES - BE EXHAUSTIVE:
+
+1. Extract ALL information - be thorough, DO NOT summarize or skip items
 2. For condicionesPostulante: List EVERY eligibility condition mentioned:
    - Employee limits (e.g., "no más de 99 personas")
-   - Revenue limits (e.g., "ventas anuales no superen 75 millones UI")
+   - Revenue limits (e.g., "ventas anuales no superen 75 millones UI", "facturación no mayor a UYU X")
    - Legal requirements (e.g., "al día con obligaciones fiscales", "estar al día con BPS/DGI")
    - Registration requirements (e.g., "registrarse en el portal", "completar autodiagnóstico")
-   - Exclusions (e.g., "no ser funcionario público", "no ser consultor de ANDE")
-3. For requisitos: List ALL application requirements and documentation needed
-4. For formaPostularse: Include the COMPLETE step-by-step process with platform names
-5. For beneficios: List ALL benefits with specific amounts/hours/durations
-6. For ventanaPostulacion: Use "ventanilla abierta" if it's open-ended, with year if specified
-7. For duracion: Include specific hours, months, number of sessions allowed
-8. For montoMaximo: Include exact amounts with currency/units
-9. For contacto: Include email addresses like kits@ande.org.uy
+   - Exclusions (e.g., "excepto servicios profesionales", "no ser funcionario público")
+   - Team requirements (e.g., "dedicación exclusiva", "51% paquete accionario")
+   - Previous support restrictions (e.g., "no más de dos veces beneficiario", "no recibir apoyo simultáneo")
+
+3. For beneficios: List ALL benefits with specific amounts/hours/durations INCLUDING:
+   - Main financing percentage and amounts
+   - Special conditions (climate projects, women-led get higher %)
+   - Team dedication payments (e.g., "hasta 50% del aporte para dedicación del equipo SIN rendición de gastos")
+
+4. For gastosReconocidos (RUBROS FINANCIABLES): Extract the COMPLETE LIST - typical items include:
+   - Servicios de capacitación o entrenamiento
+   - Contratación de consultorías
+   - Personal técnico (salarios)
+   - Materiales e insumos
+   - Equipamiento
+   - Equipos de pruebas o ensayos de laboratorio
+   - Adecuación edilicia
+   - Material bibliográfico
+   - Software
+   - Costos de protección de propiedad intelectual
+   - Inversión en promoción, difusión y comercialización
+   - Viajes y estadías
+
+5. For gastosExcluidos (RUBROS NO FINANCIABLES): Extract ALL items:
+   - Compra de inmuebles, vehículos y otros activos fijos
+   - Servicios y materiales no asociados al proyecto
+   - Equipamiento para escalamiento productivo
+   - Costos operativos y de funcionamiento
+
+6. For criteriosEvaluacion: Extract ALL criteria WITH sub-criteria:
+   - Main category name
+   - All sub-items (a, b, c, etc.)
+   - Points/weights if mentioned
+
+7. For pagoIPE: Include the COMPLETE payment info with caps:
+   - Percentage (e.g., "10% del proyecto")
+   - Maximum cap (e.g., "con tope de UYU 300.000")
+
+8. For evaluacionIntermedia: Extract intermediate evaluation indicators:
+   - Cumplimiento de objetivos específicos
+   - Cumplimiento de hitos proyectados
+   - Cumplimiento de facturación planificada
+   - Cumplimiento de contratación de personas
+
+9. For urlsRelevantes: Extract ALL URLs mentioned:
+   - Application portals
+   - IPE lists (e.g., "https://ande.org.uy/instituciones-socias")
+   - Evaluation guides
+   - Privacy policies
+
+10. For definicionesEspeciales: Extract key definitions:
+    - "Liderado por mujer": when women have majority shareholding greater than any other partner
+    - Innovation scope (regional for TICs, national for others)
+    - Any special terms defined in the document
+
+11. For restriccionesFinancieras: Extract financial restrictions:
+    - "No puede superar 50% antes de evaluación intermedia"
+    - "Monto de contraparte debe alcanzar 20% al cierre"
+    - Retention percentages (e.g., "10% retenido hasta aprobación final")
+
+12. For aporteEquipoDedicacion: This is CRITICAL - extract team dedication payment:
+    - Percentage (e.g., "hasta 50% del aporte ANII")
+    - Whether it requires expense reports ("sin rendición de gastos" / "no requerirá rendición")
 
 INSTITUTION IDENTIFICATION:
 - ANDE (Agencia Nacional de Desarrollo) - SME development, entrepreneurship, digitalization
@@ -125,23 +221,38 @@ BILLING RANGE MAPPING (USD/year):
 // JSON Schema representation for OpenAI
 const EXTRACTION_SCHEMA = `{
   "institution": "string - one of: ANDE, INEFOP, or ANII",
-  "programa": "string - official specific instrument name (e.g., 'Kits Digitales', not umbrella program name)",
+  "programa": "string - official specific instrument name (e.g., 'Semilla ANDE 2025', 'Kits Digitales', not umbrella program name)",
   "objetivos": "string - comprehensive description of program objectives, include all bullet points",
   "ventanaPostulacion": {
     "inicio": "string - 'ventanilla abierta' if open-ended, or specific date DD/MM/YYYY, include year (e.g., 'Convocatoria 2026')",
     "fin": "string - 'durante vigencia convocatoria YEAR' or specific end date"
   },
-  "condicionesPostulante": ["REQUIRED: array of ALL eligibility conditions - employee limits, revenue limits, tax compliance, registration requirements, exclusions, sector requirements. Extract EVERY condition from the document."],
-  "beneficios": ["array of specific benefits with amounts/hours - e.g., 'Asistencia técnica de 10 horas 100% financiada', 'Acompañamiento en implementación de herramientas digitales'"],
-  "requisitos": ["array of documentation and process requirements - e.g., 'Completar autodiagnóstico digital', 'Registrarse en Portal ANDE', 'Estar al día con BPS y DGI'"],
-  "formaPostularse": "string - COMPLETE step-by-step process: '1. Registrarse en Modo Digital y Portal ANDE. 2. Postular al instrumento. 3. Esperar evaluación. 4. Asignación de institución intermedia.'",
+  "condicionesPostulante": ["REQUIRED: array of ALL eligibility conditions including: employee limits, revenue limits (exact UYU amounts), company age limits, tax compliance, sector exclusions (e.g., 'excepto servicios profesionales'), team requirements (dedication, shareholding %), previous support restrictions. Extract EVERY condition."],
+  "beneficios": ["array of ALL benefits: main financing %, special conditions (climate/women-led get higher %), team dedication payments (e.g., 'Hasta 50% del aporte ANII para dedicación del equipo, sin rendición de gastos')"],
+  "requisitos": ["array of documentation and process requirements"],
+  "formaPostularse": "string - COMPLETE step-by-step process with evaluation body name (e.g., CES Emprendimientos)",
   "targetProblems": ["array of: financing, digitalization, export, certification, training, innovation, sustainability, formalization, other"],
-  "targetBillingRange": ["array of: under_50k, 50k_200k, 200k_500k, 500k_1m, over_1m - based on UI limits mentioned"],
-  "montoMaximo": "string - specific support amount if mentioned (e.g., '100% financiado por ANDE', 'hasta $X')",
-  "duracion": "string - specific time limits: hours, months, number of sessions (e.g., '10 horas en máximo 2 meses, hasta 2 asistencias por empresa')",
-  "contacto": "string - email or contact info (e.g., 'kits@ande.org.uy')",
-  "categorias": ["array - target sectors: 'Vender más', 'Administrar mejor', 'Trabajar mejor', 'Producir mejor' or specific industries"],
-  "departamentos": ["array - specific departments if regional, or empty if nationwide"]
+  "targetBillingRange": ["array of: under_50k, 50k_200k, 200k_500k, 500k_1m, over_1m - based on UYU/UI limits mentioned"],
+  "montoMaximo": "string - specific support amount (e.g., 'hasta UYU 3.000.000')",
+  "duracion": "string - specific time limits (e.g., '24 meses para ejecución del proyecto')",
+  "contacto": "string - email or contact info",
+  "categorias": ["array - target sectors or industries"],
+  "departamentos": ["array - specific departments if regional, or empty if nationwide"],
+  "contrapartida": "string - beneficiary contribution requirement (e.g., 'Aporte mínimo del 20% del costo total en efectivo')",
+  "aporteEquipoDedicacion": "string - CRITICAL: team dedication payment details (e.g., 'Hasta 50% del aporte ANII para dedicación del equipo emprendedor. Este capital NO requiere rendición de gastos.')",
+  "gastosReconocidos": ["COMPLETE LIST of ALL 'RUBROS FINANCIABLES': 'Servicios de capacitación', 'Consultorías', 'Personal técnico', 'Materiales e insumos', 'Equipamiento', 'Equipos de pruebas/laboratorio', 'Adecuación edilicia', 'Material bibliográfico', 'Software', 'Protección de propiedad intelectual', 'Promoción y comercialización', 'Viajes y estadías'"],
+  "gastosExcluidos": ["COMPLETE LIST of ALL 'RUBROS NO FINANCIABLES': 'Inmuebles y vehículos', 'Servicios no asociados al proyecto', 'Equipamiento para escalamiento productivo', 'Costos operativos y funcionamiento'"],
+  "negociosExcluidos": ["array of excluded business types (e.g., 'Servicios profesionales', 'Empresas recibiendo apoyo actualmente')"],
+  "cronogramaDesembolsos": ["array describing payment schedule: initial disbursement, quarterly payments, retention percentage, IPE payment schedule if applicable"],
+  "videoPitch": "string - video presentation requirements if mentioned, or 'No requerido' if not mentioned",
+  "criteriosEvaluacion": ["DETAILED array with ALL criteria AND sub-criteria: '1. INNOVACIÓN E IMPACTO SOCIAL: a) Mérito de la innovación, b) Impacto social', '2. CAMBIO CLIMÁTICO (si aplica): a) Contexto/problema, b) Contribución a mitigación/adaptación', '3. MODELO DE NEGOCIO: a) Modelo, b) Validación técnica/comercial, c) Escalabilidad, d) Resultados financieros, e) Facturación/empleos, f) Inversión privada', '4. CAPACIDADES DEL EQUIPO: a) Antecedentes/idoneidad, b) Alianzas estratégicas, c) Solidez del proyecto, d) Riesgos/contingencias'"],
+  "pagoIPE": "string - COMPLETE IPE payment info with cap (e.g., '10% del proyecto, con tope de UYU 300.000')",
+  "etapasProyecto": ["array of project stages"],
+  "plazosEjecucion": "string - execution timeline",
+  "evaluacionIntermedia": ["array of intermediate evaluation indicators: 'Cumplimiento de objetivos específicos', 'Cumplimiento de hitos proyectados', 'Cumplimiento de facturación planificada', 'Cumplimiento de contratación planificada'"],
+  "urlsRelevantes": ["array of ALL URLs mentioned: application portals, IPE lists (https://ande.org.uy/instituciones-socias), evaluation guides, privacy policies"],
+  "definicionesEspeciales": ["array of key definitions: 'Liderado por mujer: cuando una o varias socias mujeres tienen participación accionaria mayor que cualquier otro socio', 'Innovación para TICs: respecto al mercado regional (Latinoamérica)', 'Innovación para otros sectores: respecto al mercado nacional'"],
+  "restriccionesFinancieras": ["array of financial restrictions: 'Aporte ANII no puede superar 50% del total antes de evaluación intermedia', 'Contraparte debe alcanzar 20% al cierre', '10% retenido hasta aprobación de informes finales y auditoría']
 }`;
 
 // ===========================================
@@ -238,9 +349,26 @@ export async function processPdf(
       formaPostularse: ficha.formaPostularse,
       montoMaximo: ficha.montoMaximo,
       duracion: ficha.duracion,
-      targetProblems: ficha.targetProblems as ProblemCategory[],
+      targetProblems: normalizeTargetProblems(ficha.targetProblems) as ProblemCategory[],
       targetBillingRange: ficha.targetBillingRange as BillingRange[] | undefined,
       contacto: ficha.contacto,
+      // Comprehensive financial fields
+      contrapartida: ficha.contrapartida,
+      aporteEquipoDedicacion: ficha.aporteEquipoDedicacion,
+      gastosReconocidos: ficha.gastosReconocidos,
+      gastosExcluidos: ficha.gastosExcluidos,
+      negociosExcluidos: ficha.negociosExcluidos,
+      cronogramaDesembolsos: ficha.cronogramaDesembolsos,
+      videoPitch: ficha.videoPitch,
+      criteriosEvaluacion: ficha.criteriosEvaluacion,
+      pagoIPE: ficha.pagoIPE,
+      etapasProyecto: ficha.etapasProyecto,
+      plazosEjecucion: ficha.plazosEjecucion,
+      // Additional important fields
+      evaluacionIntermedia: ficha.evaluacionIntermedia,
+      urlsRelevantes: ficha.urlsRelevantes,
+      definicionesEspeciales: ficha.definicionesEspeciales,
+      restriccionesFinancieras: ficha.restriccionesFinancieras,
     });
     console.log('✅ Airtable upsert complete');
   }
@@ -255,10 +383,27 @@ export async function processPdf(
       objetivos: ficha.objetivos,
       beneficios: ficha.beneficios,
       condiciones: ficha.condicionesPostulante,
-      targetProblems: ficha.targetProblems,
+      targetProblems: normalizeTargetProblems(ficha.targetProblems),
       targetBillingRange: ficha.targetBillingRange,
       departamentos: ficha.departamentos,
       rubros: ficha.categorias,
+      // Comprehensive financial fields
+      contrapartida: ficha.contrapartida,
+      aporteEquipoDedicacion: ficha.aporteEquipoDedicacion,
+      gastosReconocidos: ficha.gastosReconocidos,
+      gastosExcluidos: ficha.gastosExcluidos,
+      negociosExcluidos: ficha.negociosExcluidos,
+      cronogramaDesembolsos: ficha.cronogramaDesembolsos,
+      videoPitch: ficha.videoPitch,
+      criteriosEvaluacion: ficha.criteriosEvaluacion,
+      pagoIPE: ficha.pagoIPE,
+      etapasProyecto: ficha.etapasProyecto,
+      plazosEjecucion: ficha.plazosEjecucion,
+      // Additional important fields
+      evaluacionIntermedia: ficha.evaluacionIntermedia,
+      urlsRelevantes: ficha.urlsRelevantes,
+      definicionesEspeciales: ficha.definicionesEspeciales,
+      restriccionesFinancieras: ficha.restriccionesFinancieras,
     };
     await upsertProgramToVector(vectorProgram);
     console.log('✅ Pinecone upsert complete');

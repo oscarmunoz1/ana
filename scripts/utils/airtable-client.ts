@@ -75,6 +75,23 @@ export interface Program {
   targetProblems: ProblemCategory[]; // Problems this program addresses
   targetBillingRange?: BillingRange[]; // Eligible billing ranges
   contacto?: string;
+  // Comprehensive financial fields
+  contrapartida?: string;            // Counter-part contribution (e.g., 20%)
+  aporteEquipoDedicacion?: string;   // Team dedication payment (e.g., 50% without expense reports)
+  gastosReconocidos?: string[];      // Recognized/eligible expenses
+  gastosExcluidos?: string[];        // Excluded/ineligible expenses
+  negociosExcluidos?: string[];      // Excluded business types
+  cronogramaDesembolsos?: string[];  // Disbursement schedule
+  videoPitch?: string;               // Video pitch requirement
+  criteriosEvaluacion?: string[];    // Evaluation criteria
+  pagoIPE?: string;                  // IPE payment requirement
+  etapasProyecto?: string[];         // Project stages/phases
+  plazosEjecucion?: string;          // Execution deadlines
+  // Additional important fields
+  evaluacionIntermedia?: string[];   // Intermediate evaluation indicators
+  urlsRelevantes?: string[];         // Important URLs (portals, IPE lists)
+  definicionesEspeciales?: string[]; // Special definitions (woman-led, innovation scope)
+  restriccionesFinancieras?: string[]; // Financial restrictions
   createdAt: string;
   updatedAt: string;
 }
@@ -196,6 +213,17 @@ function mapToProgram(record: AirtableRecord<FieldSet>): Program {
     targetProblems: stringToArray(fields['Target Problems']) as ProblemCategory[],
     targetBillingRange: stringToArray(fields['Target Billing']) as BillingRange[] | undefined,
     contacto: fields['Contacto'] ? String(fields['Contacto']) : undefined,
+    // New comprehensive fields
+    contrapartida: fields['Contrapartida'] ? String(fields['Contrapartida']) : undefined,
+    gastosReconocidos: stringToArray(fields['Gastos Reconocidos']),
+    gastosExcluidos: stringToArray(fields['Gastos Excluidos']),
+    negociosExcluidos: stringToArray(fields['Negocios Excluidos']),
+    cronogramaDesembolsos: stringToArray(fields['Cronograma Desembolsos']),
+    videoPitch: fields['Video Pitch'] ? String(fields['Video Pitch']) : undefined,
+    criteriosEvaluacion: stringToArray(fields['Criterios Evaluacion']),
+    pagoIPE: fields['Pago IPE'] ? String(fields['Pago IPE']) : undefined,
+    etapasProyecto: stringToArray(fields['Etapas Proyecto']),
+    plazosEjecucion: fields['Plazos Ejecucion'] ? String(fields['Plazos Ejecucion']) : undefined,
     createdAt: String(fields['Created'] ?? new Date().toISOString()),
     updatedAt: String(fields['Updated'] ?? new Date().toISOString()),
   };
@@ -249,6 +277,26 @@ export async function getProgramById(id: string): Promise<Program | null> {
   });
 }
 
+export async function getProgramByName(name: string): Promise<Program | null> {
+  return withRateLimit(async () => {
+    try {
+      const records = await base(TABLES.PROGRAMS)
+        .select({
+          filterByFormula: `FIND(LOWER("${name.replace(/"/g, '\\"')}"), LOWER({Programa})) > 0`,
+          maxRecords: 1,
+        })
+        .firstPage();
+
+      if (records.length > 0) {
+        return mapToProgram(records[0]);
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  });
+}
+
 export async function upsertProgram(
   program: Omit<Program, 'id' | 'createdAt' | 'updatedAt'>
 ): Promise<Program> {
@@ -265,7 +313,7 @@ export async function upsertProgram(
     const arrayToString = (arr: string[]) => arr.join('\n');
 
     // Core fields - minimal set that should exist in Airtable
-    const fields: Record<string, unknown> = {
+    const coreFields: Record<string, unknown> = {
       Programa: program.programa,
       Objetivos: program.objetivos,
       Beneficios: arrayToString(program.beneficios),
@@ -274,7 +322,7 @@ export async function upsertProgram(
     };
 
     // Optional fields - only add if they have values and might exist in Airtable
-    if (program.institution) fields['Institution'] = program.institution;
+    if (program.institution) coreFields['Institution'] = program.institution;
 
     // Handle dates - only set if valid date format, otherwise skip (Airtable expects dates)
     const isValidDate = (str: string) => {
@@ -291,25 +339,62 @@ export async function upsertProgram(
       return str;
     };
     if (program.ventanaPostulacionInicio && isValidDate(program.ventanaPostulacionInicio)) {
-      fields['Ventana Inicio'] = convertToISODate(program.ventanaPostulacionInicio);
+      coreFields['Ventana Inicio'] = convertToISODate(program.ventanaPostulacionInicio);
     }
     if (program.ventanaPostulacionFin && isValidDate(program.ventanaPostulacionFin)) {
-      fields['Ventana Fin'] = convertToISODate(program.ventanaPostulacionFin);
+      coreFields['Ventana Fin'] = convertToISODate(program.ventanaPostulacionFin);
     }
-    if (program.condicionesPostulante?.length) fields['Condiciones'] = arrayToString(program.condicionesPostulante);
-    if (program.formaPostularse) fields['Forma Postularse'] = program.formaPostularse;
-    if (program.montoMaximo) fields['Monto Maximo'] = program.montoMaximo;
-    if (program.duracion) fields['Duracion'] = program.duracion;
+    if (program.condicionesPostulante?.length) coreFields['Condiciones'] = arrayToString(program.condicionesPostulante);
+    if (program.formaPostularse) coreFields['Forma Postularse'] = program.formaPostularse;
+    if (program.montoMaximo) coreFields['Monto Maximo'] = program.montoMaximo;
+    if (program.duracion) coreFields['Duracion'] = program.duracion;
 
-    if (existing.length > 0) {
-      // Update existing
-      const updated = await base(TABLES.PROGRAMS).update(existing[0].id, fields);
-      return mapToProgram(updated);
-    } else {
-      // Create new
-      const created = await base(TABLES.PROGRAMS).create(fields);
-      return mapToProgram(created);
-    }
+    // Comprehensive fields (may not exist in all Airtable bases)
+    const extendedFields: Record<string, unknown> = {};
+    if (program.contrapartida) extendedFields['Contrapartida'] = program.contrapartida;
+    if (program.aporteEquipoDedicacion) extendedFields['Aporte Equipo Dedicacion'] = program.aporteEquipoDedicacion;
+    if (program.gastosReconocidos?.length) extendedFields['Gastos Reconocidos'] = arrayToString(program.gastosReconocidos);
+    if (program.gastosExcluidos?.length) extendedFields['Gastos Excluidos'] = arrayToString(program.gastosExcluidos);
+    if (program.negociosExcluidos?.length) extendedFields['Negocios Excluidos'] = arrayToString(program.negociosExcluidos);
+    if (program.cronogramaDesembolsos?.length) extendedFields['Cronograma Desembolsos'] = arrayToString(program.cronogramaDesembolsos);
+    if (program.videoPitch) extendedFields['Video Pitch'] = program.videoPitch;
+    if (program.criteriosEvaluacion?.length) extendedFields['Criterios Evaluacion'] = arrayToString(program.criteriosEvaluacion);
+    if (program.pagoIPE) extendedFields['Pago IPE'] = program.pagoIPE;
+    if (program.etapasProyecto?.length) extendedFields['Etapas Proyecto'] = arrayToString(program.etapasProyecto);
+    if (program.plazosEjecucion) extendedFields['Plazos Ejecucion'] = program.plazosEjecucion;
+    // Additional important fields
+    if (program.evaluacionIntermedia?.length) extendedFields['Evaluacion Intermedia'] = arrayToString(program.evaluacionIntermedia);
+    if (program.urlsRelevantes?.length) extendedFields['URLs Relevantes'] = arrayToString(program.urlsRelevantes);
+    if (program.definicionesEspeciales?.length) extendedFields['Definiciones Especiales'] = arrayToString(program.definicionesEspeciales);
+    if (program.restriccionesFinancieras?.length) extendedFields['Restricciones Financieras'] = arrayToString(program.restriccionesFinancieras);
+
+    // Try with all fields first, fallback to core fields if extended fields don't exist
+    const allFields = { ...coreFields, ...extendedFields };
+
+    const upsertWithFallback = async (fields: Record<string, unknown>): Promise<AirtableRecord<FieldSet>> => {
+      try {
+        if (existing.length > 0) {
+          return await base(TABLES.PROGRAMS).update(existing[0].id, fields);
+        } else {
+          return await base(TABLES.PROGRAMS).create(fields);
+        }
+      } catch (error: unknown) {
+        // If extended fields cause errors, retry with core fields only
+        if (error && typeof error === 'object' && 'error' in error && error.error === 'UNKNOWN_FIELD_NAME') {
+          const errorMsg = 'message' in error ? String(error.message) : '';
+          console.warn(`⚠️ Some fields not in Airtable schema: ${errorMsg}. Saving core fields only.`);
+          if (existing.length > 0) {
+            return await base(TABLES.PROGRAMS).update(existing[0].id, coreFields);
+          } else {
+            return await base(TABLES.PROGRAMS).create(coreFields);
+          }
+        }
+        throw error;
+      }
+    };
+
+    const result = await upsertWithFallback(allFields);
+    return mapToProgram(result);
   });
 }
 
@@ -660,5 +745,25 @@ export function calculateProfileCompleteness(company: Partial<Company>): number 
 
   return Math.round(score);
 }
+
+/**
+ * Create or update a company by WhatsApp number
+ */
+export async function createOrUpdateCompany(
+  data: Omit<Company, 'id' | 'createdAt' | 'updatedAt'>
+): Promise<Company> {
+  const existing = await getCompanyByWhatsApp(data.whatsappNumber);
+
+  if (existing) {
+    return updateCompany(existing.id, data);
+  } else {
+    return createCompany(data);
+  }
+}
+
+/**
+ * Alias for getCompanyByWhatsApp for compatibility
+ */
+export const getCompanyByWhatsapp = getCompanyByWhatsApp;
 
 export { base, TABLES };

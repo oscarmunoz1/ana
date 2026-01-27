@@ -223,6 +223,80 @@ async function generateSyntheticExamples(programs: Program[]): Promise<FineTuneE
         },
       ],
     });
+
+    // ===== NEW COMPREHENSIVE FIELD EXAMPLES =====
+
+    // Contrapartida query (if available)
+    if (program.contrapartida) {
+      examples.push({
+        messages: [
+          { role: 'system', content: URUGUAYAN_SYSTEM_PROMPT + `\n\nContexto: ${programContext}\nContrapartida: ${program.contrapartida}` },
+          { role: 'user', content: `¿Cuánto de contrapartida tengo que poner para ${program.programa}?` },
+          {
+            role: 'assistant',
+            content: `Para ${program.programa}, la contrapartida es: **${program.contrapartida}**\n\nEsto significa que tu empresa debe aportar esa parte del costo total del proyecto. ¿Querés que te explique más detalles? 😊`,
+          },
+        ],
+      });
+    }
+
+    // Gastos reconocidos query (if available)
+    if (program.gastosReconocidos && program.gastosReconocidos.length > 0) {
+      examples.push({
+        messages: [
+          { role: 'system', content: URUGUAYAN_SYSTEM_PROMPT + `\n\nContexto: ${programContext}\nGastos Reconocidos: ${program.gastosReconocidos.join(', ')}` },
+          { role: 'user', content: `¿Qué gastos puedo cubrir con ${program.programa}?` },
+          {
+            role: 'assistant',
+            content: `En ${program.programa} podés cubrir estos gastos:\n\n${program.gastosReconocidos.map((g) => `✅ ${g}`).join('\n')}\n\n¿Querés saber qué gastos NO están permitidos?`,
+          },
+        ],
+      });
+    }
+
+    // Gastos excluidos query (if available)
+    if (program.gastosExcluidos && program.gastosExcluidos.length > 0) {
+      examples.push({
+        messages: [
+          { role: 'system', content: URUGUAYAN_SYSTEM_PROMPT + `\n\nContexto: ${programContext}\nGastos Excluidos: ${program.gastosExcluidos.join(', ')}` },
+          { role: 'user', content: `¿Qué gastos NO puedo cubrir con ${program.programa}?` },
+          {
+            role: 'assistant',
+            content: `En ${program.programa} NO podés cubrir estos gastos:\n\n${program.gastosExcluidos.map((g) => `❌ ${g}`).join('\n')}\n\nTené en cuenta esto al armar tu presupuesto. ¿Te ayudo con algo más?`,
+          },
+        ],
+      });
+    }
+
+    // Video pitch query (if available)
+    if (program.videoPitch) {
+      examples.push({
+        messages: [
+          { role: 'system', content: URUGUAYAN_SYSTEM_PROMPT + `\n\nContexto: ${programContext}\nVideo Pitch: ${program.videoPitch}` },
+          { role: 'user', content: `¿Tengo que hacer un video para ${program.programa}?` },
+          {
+            role: 'assistant',
+            content: `Sí, para ${program.programa} necesitás presentar un video pitch: **${program.videoPitch}**\n\nEs una oportunidad bárbara para mostrar tu proyecto de forma atractiva. ¿Querés tips para hacer un buen video pitch? 🎥`,
+          },
+        ],
+      });
+    }
+
+    // Plazos de ejecución query (if available)
+    if (program.plazosEjecucion) {
+      examples.push({
+        messages: [
+          { role: 'system', content: URUGUAYAN_SYSTEM_PROMPT + `\n\nContexto: ${programContext}\nPlazos: ${program.plazosEjecucion}` },
+          { role: 'user', content: `¿Cuánto tiempo tengo para ejecutar el proyecto de ${program.programa}?` },
+          {
+            role: 'assistant',
+            content: `Para ${program.programa}, el plazo de ejecución es: **${program.plazosEjecucion}**\n\nEs importante que planifiques bien tu proyecto para cumplir con este plazo. ¿Necesitás ayuda con algo más? ⏱️`,
+          },
+        ],
+      });
+    }
+
+    // ===== END NEW FIELD EXAMPLES =====
   }
 
   // Generate generic search examples

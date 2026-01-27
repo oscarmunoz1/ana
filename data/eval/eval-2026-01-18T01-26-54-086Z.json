@@ -1,0 +1,168 @@
+{
+  "timestamp": "2026-01-18T01:26:54.086Z",
+  "totalTests": 9,
+  "passed": 8,
+  "failed": 1,
+  "overallScore": 0.9055555555555556,
+  "byCategory": {
+    "retrieval": {
+      "passed": 3,
+      "total": 3,
+      "score": 1
+    },
+    "factual": {
+      "passed": 3,
+      "total": 3,
+      "score": 1
+    },
+    "conversation": {
+      "passed": 2,
+      "total": 2,
+      "score": 0.825
+    },
+    "eligibility": {
+      "passed": 0,
+      "total": 1,
+      "score": 0.5
+    }
+  },
+  "results": [
+    {
+      "testId": "R001",
+      "query": "Qué programas hay para emprendedores?",
+      "passed": true,
+      "score": 1,
+      "metrics": {
+        "retrievalAccuracy": 1,
+        "responseQuality": 1,
+        "toolUsage": [
+          "search_programs"
+        ]
+      },
+      "response": "Mirá, hay varios programas para emprendedores:\n\n1. **Semilla ANDE**: Apoyo a la competitividad y desarrollo sostenible. \n2. **Semilla ANDE 2025**: Similar al anterior, pero con requisitos específicos para 2025.\n3. **Runaev 2025**: Apoyo al crecimiento de pymes.\n4. **Kits Digitales**: Asistencia para implementar herramientas digitales.\n5. **Asistencia Técnica RUNAEV**: Soporte técnico personalizado para habilitación RUNAEV.\n\n¿Te interesa alguno en particular para darte más info?",
+      "duration": 10507
+    },
+    {
+      "testId": "R002",
+      "query": "Necesito digitalizar mi empresa",
+      "passed": true,
+      "score": 1,
+      "metrics": {
+        "retrievalAccuracy": 1,
+        "responseQuality": 1,
+        "toolUsage": []
+      },
+      "response": "¡Digitalización! Un tema clave para mejorar. Fijate que hay programas específicos para eso. \n\nContame:\n- ¿Cuántos empleados son?\n- ¿En qué departamento están?\n- ¿Desde cuándo están funcionando?",
+      "duration": 3004
+    },
+    {
+      "testId": "R003",
+      "query": "Programas de ANDE para PyMEs",
+      "passed": true,
+      "score": 1,
+      "metrics": {
+        "retrievalAccuracy": 1,
+        "responseQuality": 1,
+        "toolUsage": [
+          "search_programs"
+        ]
+      },
+      "response": "Acá tenés algunos programas de ANDE para PyMEs:\n\n1. **Kits Digitales**\n   - Asistencia técnica para implementar herramientas digitales.\n   \n2. **Semilla ANDE**\n   - Impulso a la competitividad y desarrollo sostenible de pequeñas empresas.\n\n3. **Semilla ANDE 2025**\n   - Similar a Semilla ANDE, enfocado en nuevos emprendimientos sostenibles.\n\n4. **Runaev 2025**\n   - Apoyo para el desarrollo y crecimiento de PyMEs.\n\n5. **Asistencia Técnica RUNAEV**\n   - Asistencia técnica personalizada para empresas habilitadas en RUNAEV.\n\n¿Te interesa alguno en particular para darte más detalles?",
+      "duration": 7206
+    },
+    {
+      "testId": "F001",
+      "query": "Cuánto de contrapartida necesito para Semilla?",
+      "passed": true,
+      "score": 1,
+      "metrics": {
+        "factualAccuracy": 1,
+        "responseQuality": 1,
+        "toolUsage": [
+          "get_program_details"
+        ]
+      },
+      "response": "Para el programa **Semilla ANDE 2025**, la contrapartida es del **20% del costo total**. \n\n¿Querés saber cómo postularte?",
+      "duration": 11549
+    },
+    {
+      "testId": "F002",
+      "query": "Qué gastos puedo cubrir con Semilla?",
+      "passed": true,
+      "score": 1,
+      "metrics": {
+        "factualAccuracy": 1,
+        "responseQuality": 1,
+        "toolUsage": [
+          "get_program_details"
+        ]
+      },
+      "response": "Con el programa Semilla ANDE 2025 podés cubrir los siguientes gastos:\n\n### Gastos Reconocidos\n• Capacitación  \n• Consultorías  \n• Equipamiento  \n• Materiales e insumos  \n• Gastos de comercialización  \n\n### Gastos Excluidos\n• Compra de inmuebles  \n• Vehículos  \n• Gastos operativos  \n• Multas  \n\n¿Querés saber cómo postular?",
+      "duration": 6666
+    },
+    {
+      "testId": "F003",
+      "query": "Cuánto tiempo tengo para ejecutar el proyecto Semilla?",
+      "passed": true,
+      "score": 1,
+      "metrics": {
+        "factualAccuracy": 1,
+        "responseQuality": 1,
+        "toolUsage": [
+          "get_program_details"
+        ]
+      },
+      "response": "Para el programa Semilla ANDE 2025 tenés:\n\n• **Plazo de ejecución:** 12 meses desde el primer desembolso.\n\n¿Querés saber cómo postularte o tenés otra consulta?",
+      "duration": 4949
+    },
+    {
+      "testId": "C001",
+      "query": "Hola",
+      "passed": true,
+      "score": 0.95,
+      "metrics": {
+        "factualAccuracy": 1,
+        "responseQuality": 0.9,
+        "toolUsage": []
+      },
+      "response": "¡Hola! Soy Ana, tu asistente para PyMEs en Uruguay. ¿En qué te puedo ayudar hoy?",
+      "errors": [
+        "Missing Uruguayan Spanish expressions"
+      ],
+      "duration": 4080
+    },
+    {
+      "testId": "C002",
+      "query": "Gracias",
+      "passed": true,
+      "score": 0.7,
+      "metrics": {
+        "factualAccuracy": 0.5,
+        "responseQuality": 0.9,
+        "toolUsage": []
+      },
+      "response": "¡De nada! Cualquier cosa, acá estoy. ¡Éxitos! 🙌",
+      "errors": [
+        "Missing info: gusto",
+        "Missing Uruguayan Spanish expressions"
+      ],
+      "duration": 2089
+    },
+    {
+      "testId": "E001",
+      "query": "Tengo una empresa de tecnología con 10 empleados, califico para algo?",
+      "passed": false,
+      "score": 0.5,
+      "metrics": {
+        "factualAccuracy": 0,
+        "responseQuality": 1,
+        "toolUsage": []
+      },
+      "response": "Para saber si calificás, necesito algunos datos más:\n• Ubicación (departamento)\n• Antigüedad de la empresa\n• Rango de facturación anual\n\n¿Me pasás esa info?",
+      "errors": [
+        "Missing info: programa, requisitos"
+      ],
+      "duration": 1973
+    }
+  ]
+}

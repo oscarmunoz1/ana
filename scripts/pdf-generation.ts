@@ -223,6 +223,78 @@ function addProgramCard(
     }
   }
 
+  // ===== NEW COMPREHENSIVE FIELDS =====
+
+  // Contrapartida (counter-part contribution)
+  if (match.program.contrapartida) {
+    y += 3;
+    doc.setTextColor(...COLORS.secondary);
+    doc.setFont('helvetica', 'bold');
+    doc.text('Contrapartida:', margin + 5, y);
+    doc.setFont('helvetica', 'normal');
+    const contrapartidaLines = doc.splitTextToSize(match.program.contrapartida, cardWidth - 50);
+    doc.text(contrapartidaLines[0], margin + 40, y);
+    y += 5;
+  }
+
+  // Gastos Reconocidos (recognized/eligible expenses)
+  if (match.program.gastosReconocidos && match.program.gastosReconocidos.length > 0) {
+    doc.setFont('helvetica', 'bold');
+    doc.text('Gastos Reconocidos:', margin + 5, y);
+    y += 5;
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(0, 102, 51); // Green for allowed
+    const gastos = match.program.gastosReconocidos.slice(0, 4);
+    for (const gasto of gastos) {
+      doc.text(`✓ ${gasto}`, margin + 8, y);
+      y += 4;
+    }
+    if (match.program.gastosReconocidos.length > 4) {
+      doc.setTextColor(100, 100, 100);
+      doc.text(`  ... y ${match.program.gastosReconocidos.length - 4} más`, margin + 8, y);
+      y += 4;
+    }
+    y += 2;
+  }
+
+  // Gastos Excluidos (excluded expenses)
+  if (match.program.gastosExcluidos && match.program.gastosExcluidos.length > 0) {
+    doc.setTextColor(...COLORS.secondary);
+    doc.setFont('helvetica', 'bold');
+    doc.text('Gastos Excluidos:', margin + 5, y);
+    y += 5;
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(153, 0, 51); // Red for excluded
+    const excluidos = match.program.gastosExcluidos.slice(0, 3);
+    for (const gasto of excluidos) {
+      doc.text(`✗ ${gasto}`, margin + 8, y);
+      y += 4;
+    }
+    y += 2;
+  }
+
+  // Plazos de Ejecución (execution deadlines)
+  if (match.program.plazosEjecucion) {
+    doc.setTextColor(...COLORS.secondary);
+    doc.setFont('helvetica', 'bold');
+    doc.text('Plazos:', margin + 5, y);
+    doc.setFont('helvetica', 'normal');
+    doc.text(match.program.plazosEjecucion, margin + 25, y);
+    y += 5;
+  }
+
+  // Video Pitch requirement
+  if (match.program.videoPitch) {
+    doc.setFont('helvetica', 'bold');
+    doc.text('Video Pitch:', margin + 5, y);
+    doc.setFont('helvetica', 'normal');
+    const pitchLines = doc.splitTextToSize(match.program.videoPitch, cardWidth - 40);
+    doc.text(pitchLines[0], margin + 35, y);
+    y += 5;
+  }
+
+  // ===== END NEW FIELDS =====
+
   // Application window
   y += 3;
   doc.setTextColor(...COLORS.secondary);

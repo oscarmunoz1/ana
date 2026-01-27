@@ -1,9 +1,11 @@
-// Minimal Session API with debug logging
+// Session API with improved reliability and error handling
 const http = require('http');
 const { Client } = require('pg');
 const url = require('url');
 
 const PORT = process.env.SESSION_API_PORT || 3001;
+const MAX_BODY_SIZE = 1024 * 1024; // 1MB limit
+const QUERY_TIMEOUT_MS = 10000; // 10 second query timeout
 
 const dbConfig = {
   host: process.env.DB_POSTGRESDB_HOST || 'localhost',
@@ -11,6 +13,8 @@ const dbConfig = {
   database: process.env.DB_POSTGRESDB_DATABASE || 'n8n_ana',
   user: process.env.DB_POSTGRESDB_USER || 'n8n_user',
   password: process.env.DB_POSTGRESDB_PASSWORD || 'n8n_password',
+  connectionTimeoutMillis: 5000, // 5 second connection timeout
+  query_timeout: QUERY_TIMEOUT_MS,
 };
 
 async function getSession(phoneId) {
@@ -31,22 +35,21 @@ async function getSession(phoneId) {
 }
 
 async function saveSession(phoneId, sessionData) {
-  console.log('[SESSION-API] Saving session for:', phoneId);
-  console.log('[SESSION-API] Data:', JSON.stringify(sessionData).substring(0, 500));
+  console.log('[SESSION-API] Save:', phoneId, '| keys:', Object.keys(sessionData).join(','));
   const client = new Client(dbConfig);
   try {
     await client.connect();
+    // MERGE new data with existing data using JSONB || operator
     await client.query(
       `INSERT INTO ana_sessions (phone_id, session_data, updated_at)
        VALUES ($1, $2::jsonb, NOW())
        ON CONFLICT (phone_id)
-       DO UPDATE SET session_data = $2::jsonb, updated_at = NOW()`,
+       DO UPDATE SET session_data = ana_sessions.session_data || $2::jsonb, updated_at = NOW()`,
       [phoneId, JSON.stringify(sessionData)]
     );
-    console.log('[SESSION-API] Saved successfully');
     return { success: true };
   } catch (e) {
-    console.log('[SESSION-API] Error:', e.message);
+    console.error('[SESSION-API] DB Error:', e.message);
     throw e;
   } finally {
     await client.end();
@@ -56,8 +59,8 @@ async function saveSession(phoneId, sessionData) {
 const server = http.createServer(async (req, res) => {
   const parsedUrl = url.parse(req.url, true);
   const pathParts = parsedUrl.pathname.split('/').filter(Boolean);
-  
-  console.log('[SESSION-API]', req.method, req.url);
+
+  console.log('[SESSION-API]', req.method, parsedUrl.pathname);
 
   res.setHeader('Content-Type', 'application/json');
 
@@ -73,22 +76,52 @@ const server = http.createServer(async (req, res) => {
 
       if (req.method === 'POST') {
         let body = '';
-        req.on('data', chunk => body += chunk);
+        let bodySize = 0;
+        let aborted = false;
+
+        // Handle stream errors
+        req.on('error', (err) => {
+          console.error('[SESSION-API] Stream error:', err.message);
+          aborted = true;
+          if (!res.headersSent) {
+            res.statusCode = 400;
+            res.end(JSON.stringify({ error: 'Request stream error' }));
+          }
+        });
+
+        req.on('data', (chunk) => {
+          bodySize += chunk.length;
+          // Check size limit
+          if (bodySize > MAX_BODY_SIZE) {
+            aborted = true;
+            req.destroy();
+            if (!res.headersSent) {
+              res.statusCode = 413;
+              res.end(JSON.stringify({ error: 'Request body too large' }));
+            }
+            return;
+          }
+          body += chunk;
+        });
+
         req.on('end', async () => {
+          if (aborted) return;
+
           try {
-            console.log('[SESSION-API] Raw body:', body.substring(0, 500));
             const sessionData = JSON.parse(body);
             const result = await saveSession(phoneId, sessionData);
             res.end(JSON.stringify(result));
           } catch (e) {
-            console.log('[SESSION-API] Parse error:', e.message);
-            res.statusCode = 400;
-            res.end(JSON.stringify({ error: e.message }));
+            console.error('[SESSION-API] Parse/Save error:', e.message);
+            if (!res.headersSent) {
+              res.statusCode = 400;
+              res.end(JSON.stringify({ error: e.message }));
+            }
           }
         });
         return;
       }
-      
+
       if (req.method === 'DELETE') {
         const client = new Client(dbConfig);
         try {
@@ -110,9 +143,11 @@ const server = http.createServer(async (req, res) => {
     res.statusCode = 404;
     res.end(JSON.stringify({ error: 'Not found' }));
   } catch (err) {
-    console.log('[SESSION-API] Error:', err.message);
-    res.statusCode = 500;
-    res.end(JSON.stringify({ error: err.message }));
+    console.error('[SESSION-API] Error:', err.message);
+    if (!res.headersSent) {
+      res.statusCode = 500;
+      res.end(JSON.stringify({ error: err.message }));
+    }
   }
 });
 

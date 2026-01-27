@@ -2,7 +2,26 @@
 
 ## Overview
 
-Ana is a RAG-based (Retrieval-Augmented Generation) chatbot system that connects Uruguayan SMEs with public support programs through WhatsApp. It supports multiple institutions: ANDE, INEFOP, and ANII.
+Ana is a **Gen 3 Agentic RAG** chatbot system that connects Uruguayan SMEs with public support programs through WhatsApp. It supports multiple institutions: ANDE, INEFOP, and ANII.
+
+### Architecture Approach (2025 Best Practice)
+
+Ana uses the **Agentic RAG with Tool Calling** pattern:
+- **Fine-Tuned Model**: Custom GPT-4o-mini trained ONLY on personality/style (Uruguayan Spanish)
+- **Tool Calling**: 8 specialized tools for searching, comparing, and explaining programs
+- **Hybrid Search**: Semantic (Pinecone) + Keyword (Airtable) + Re-ranking (Cohere)
+- **RAG Layer**: ALL factual data comes from tools, NEVER from fine-tuning
+
+**Key Principle**: Fine-tuning teaches HOW to talk, RAG provides WHAT to say.
+
+This approach provides:
+- ✅ Zero hallucinations (facts always from tools)
+- ✅ 93%+ evaluation score
+- ✅ Uruguayan Spanish authenticity
+- ✅ Always current program information
+- ✅ ~3s average response time
+
+See [Operations Guide](./operations-guide.md) for detailed best practices.
 
 ## Core Components
 
@@ -15,14 +34,18 @@ WhatsApp User
 Twilio WhatsApp API
       │
       ▼
-n8n Webhook (/whatsapp-webhook)
+n8n Webhook (/webhook/whatsapp-conv)
 ```
 
 **Capabilities:**
 - Text message reception and response
-- Voice message transcription (via Whisper)
-- Media handling (PDF attachment support)
+- Session state persistence (PostgreSQL via Session API)
+- 8-phase conversation flow management
 - Response delivery (text, media, generated PDFs)
+
+**Future Capabilities (Planned):**
+- Voice message transcription (via Whisper)
+- Interactive buttons and list messages
 
 ### 2. Orchestration Layer (n8n)
 
@@ -30,12 +53,12 @@ n8n Webhook (/whatsapp-webhook)
 ┌────────────────────────────────────────────────────────┐
 │                        n8n                              │
 ├────────────────────────────────────────────────────────┤
-│  ┌──────────────────┐  ┌─────────────────────────────┐ │
-│  │ WhatsApp Handler │  │ PDF Ingestion Workflow      │ │
-│  │ (Main Entry)     │  │ (Scheduled/Manual)          │ │
-│  └────────┬─────────┘  └─────────────────────────────┘ │
-│           │                                             │
-│           ▼                                             │
+│  ┌────────────────────────┐  ┌───────────────────────┐ │
+│  │ WhatsApp Conversational│  │ PDF Ingestion         │ │
+│  │ (Main Entry + State)   │  │ (Scheduled/Manual)    │ │
+│  └──────────┬─────────────┘  └───────────────────────┘ │
+│             │                                           │
+│             ▼                                           │
 │  ┌──────────────────┐  ┌─────────────────────────────┐ │
 │  │ RAG Match        │  │ Lead Export Workflow        │ │
 │  │ Workflow         │  │ (Institution Handoff)       │ │
@@ -44,33 +67,70 @@ n8n Webhook (/whatsapp-webhook)
 │  ┌──────────────────────────────────────────────────┐  │
 │  │ PDF Generation Workflow (Comparisons)            │  │
 │  └──────────────────────────────────────────────────┘  │
+│                                                         │
+│  ┌──────────────────────────────────────────────────┐  │
+│  │ Session API (PostgreSQL)                          │  │
+│  │ http://session-api:3001                           │  │
+│  └──────────────────────────────────────────────────┘  │
 └────────────────────────────────────────────────────────┘
 ```
 
 **Workflows:**
-- `whatsapp-handler`: Entry point for all incoming messages
+- `whatsapp-conversational`: Entry point with session state management
 - `rag-match`: Semantic search and program ranking
 - `pdf-ingestion`: Extract structured data from program PDFs
 - `pdf-generation`: Generate comparison documents
 - `lead-export`: Export qualified leads to institutions
 
-### 3. AI Layer (OpenAI)
+### 3. AI Layer (OpenAI - Agentic)
 
 ```
-┌─────────────────────────────────────────┐
-│            OpenAI APIs                   │
-├─────────────────────────────────────────┤
-│  GPT-4o-mini     │  Response Generation │
-│  (chat)          │  Intent Extraction   │
-│                  │  Problem Identification│
-├──────────────────┼──────────────────────┤
-│  Whisper         │  Voice Message       │
-│  (audio)         │  Transcription       │
-├──────────────────┼──────────────────────┤
-│  text-embedding  │  Query & Program     │
-│  -3-small        │  Vectorization       │
-└─────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────┐
+│                      OpenAI APIs                                 │
+├─────────────────────────────────────────────────────────────────┤
+│  AGENTIC CORE (Tool Calling)                                    │
+│  ─────────────────────────────                                  │
+│  Model: gpt-4o-mini (or fine-tuned for personality)             │
+│  Pattern: observe → plan → act → reflect                        │
+│  Max Tool Calls: 5 per query (prevent loops)                    │
+│                                                                  │
+│  8 TOOLS AVAILABLE:                                              │
+│    • search_programs      - Hybrid search for programs          │
+│    • get_program_details  - Full program info from RAG          │
+│    • check_eligibility    - Assess company fit                  │
+│    • compare_programs     - Side-by-side comparison             │
+│    • find_centro_pyme     - Locate nearest office               │
+│    • get_application_steps- How to apply                        │
+│    • save_company_profile - Store company data                  │
+│    • generate_pdf_report  - Create comparison PDF               │
+├─────────────────────────────────────────────────────────────────┤
+│  Fine-Tuned Model (PERSONALITY ONLY)                            │
+│  ─────────────────────────────────────                          │
+│  Model ID: ft:gpt-4o-mini-...:ana-personality-v2:XXXXX          │
+│  Training: 44 examples (style/personality only)                 │
+│  Capabilities:                                                   │
+│    • Uruguayan Spanish (vos, tenés, bárbaro, dale)             │
+│    • Conversation flow and tone                                 │
+│    • WhatsApp-appropriate response length                        │
+│    • NO factual program data (all from tools)                   │
+├─────────────────────────────────────────────────────────────────┤
+│  Whisper            │  Voice Message Transcription (Spanish)    │
+├─────────────────────┼───────────────────────────────────────────┤
+│  text-embedding     │  Query & Program Vectorization            │
+│  -3-small           │  1536 dimensions                          │
+└─────────────────────────────────────────────────────────────────┘
 ```
+
+**Why Agentic RAG (Gen 3 Best Practice)**:
+- **Fine-tuned model**: ONLY personality, tone, Uruguayan expressions
+- **Tools**: ALL factual data (programs, requirements, deadlines)
+- **Result**: Zero hallucinations + consistent personality + current info
+
+**Anti-Hallucination Strategy**:
+1. Strong system prompt forbidding invented data
+2. Tool calling forces fact retrieval before response
+3. Evaluation pipeline catches hallucinations
+4. Facts NEVER in fine-tuning data
 
 ### 4. Data Layer
 

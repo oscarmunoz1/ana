@@ -2,23 +2,29 @@
 
 ## Overview
 
-Ana uses 5 n8n workflows to handle different aspects of the system:
+Ana uses 5 n8n workflows to handle different aspects of the system. The primary entry point is the **WhatsApp Conversational** workflow which uses a **fine-tuned model** (`ft:gpt-4o-mini-2024-07-18:personal:ana-personality-v2:CzBSZhx7`) for consistent Uruguayan Spanish responses.
 
 | Workflow | Trigger | Description |
 |----------|---------|-------------|
-| WhatsApp Handler | Webhook | Handles incoming messages |
+| **WhatsApp Conversational** | Webhook | Main entry point - handles incoming messages with session state |
 | RAG Match | Internal | Semantic search and matching |
 | PDF Ingestion | Schedule/Manual | Extracts data from PDFs |
 | PDF Generation | Internal | Creates comparison documents |
 | Lead Export | Internal | Sends leads to institutions |
 
-## 1. WhatsApp Handler
+## 1. WhatsApp Conversational (Primary Workflow)
 
-**File:** `workflows/whatsapp-handler.workflow.json`
+**File:** `workflows/whatsapp-conversational.workflow.json`
 
 ### Trigger
-- Webhook POST `/webhook/whatsapp-webhook`
+- Webhook POST `/webhook/whatsapp-conv`
 - Receives: Twilio data (MessageSid, From, Body, Media*)
+
+### Key Features
+- **Session Persistence**: PostgreSQL-backed session management via Session API
+- **8-Phase Conversation Flow**: Structured progression from greeting to recommendation
+- **Entity Extraction**: Intelligent parsing of company information
+- **Fine-Tuned Personality**: Uruguayan Spanish with authentic expressions
 
 ### Flow
 
@@ -26,45 +32,84 @@ Ana uses 5 n8n workflows to handle different aspects of the system:
 Twilio Webhook
       │
       ▼
-Parse Message ──── Detect type (text/voice/image/pdf)
+Extract Phone ID ──── Parse +59899XXXXXX from From field
       │
       ▼
-Is voice? ────Yes───▶ Download Audio ─▶ Whisper ─▶ Merge
+Load Session ──── PostgreSQL via Session API (http://session-api:3001)
+      │
+      ▼
+Parse & Extract ──── GPT extracts entities and intent
+      │                 • nombre, rubro, departamento, empleados
+      │                 • intent classification
+      │                 • needs detection (FINANCIAMIENTO, CAPACITACION, etc.)
+      │
+      ▼
+Compute Phase ──── Determine conversation phase (1-8)
+      │
+      ▼
+Needs RAG? ──Yes──▶ Call RAG Match ──▶ Merge Responses
       │
      No
       │
       ▼
-Extract Intent ──── Detect intent, entities, and problems
+Build Prompt ──── Combine session context + extraction + phase
       │
       ▼
-Update Company Profile ──── Add identified problems
+Fine-Tuned GPT ──── Generate personalized response
       │
       ▼
-Needs RAG? ──Yes──▶ Call RAG Match
+Save Session ──── Persist state to PostgreSQL
+      │
+      ▼
+PDF Request? ──Yes──▶ Trigger PDF Generation
       │
      No
       │
       ▼
-Generate Response ──── GPT generates response
+Lead Export? ──Yes──▶ Trigger Lead Export
+      │
+     No
       │
       ▼
-Send WhatsApp ──── Send via Twilio
-      │
-      ▼
-Log to Airtable ──── Save conversation
+Respond ──── Format TwiML response to Twilio
 ```
 
-### Detected Intents
+### Conversation Phases
 
-| Intent | Triggers | Action |
-|--------|----------|--------|
-| greeting | "hola", "buenas", "hi" | Greeting + menu |
-| program_search | "programa", "apoyo", "help" | RAG search |
-| requirements_query | "requisitos", "califico" | RAG search |
-| company_profile | "empresa", "empleados" | Collect data |
-| comparison_request | "comparar", "opciones" | PDF Generation |
-| contact_institution | "contactar", "humano" | Lead Export |
-| problem_identification | "necesito", "problema" | Update profile problems |
+| Phase | Name | Description | Triggers Next |
+|-------|------|-------------|---------------|
+| 1 | greeting | Initial contact, warm welcome | User provides any info |
+| 2 | basic_info | Collecting company name, industry | Have nombre + rubro |
+| 3 | profile_collection | Gathering location, employees | Have departamento + empleados |
+| 4 | exploration | Understanding needs | User mentions problem |
+| 5 | matching | Running RAG search | Match found |
+| 6 | recommendation | Presenting programs | User interested |
+| 7 | program_search | Deep dive on specific program | User confirms |
+| 8 | loop_recovery | Handling edge cases | - |
+
+### Session State Schema
+
+```json
+{
+  "conversationHistory": [
+    { "role": "user", "content": "Hola!" },
+    { "role": "assistant", "content": "Hola! Soy Ana..." }
+  ],
+  "entities": {
+    "nombre": "Alimentos del Sur",
+    "rubro": "alimentos",
+    "departamento": "Montevideo",
+    "empleados": 15,
+    "facturacionAnual": "200k_500k",
+    "antiguedad": 5,
+    "email": null,
+    "needs": ["FINANCIAMIENTO", "EXPORTACION"]
+  },
+  "phase": "matching",
+  "lastRAGResult": { ... },
+  "expectedOffer": "requisitos"
+}
+```
 
 ### Input Variables (Webhook)
 
@@ -78,16 +123,13 @@ Log to Airtable ──── Save conversation
 }
 ```
 
-### Output Variables
+### Output (TwiML)
 
-```json
-{
-  "status": "sent",
-  "messageSid": "SMxxxx",
-  "intent": "greeting",
-  "identifiedProblems": ["financing", "export"],
-  "responseTime": 1234
-}
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<Response>
+  <Message>¡Hola! Soy Ana, tu asistente de programas para PyMEs...</Message>
+</Response>
 ```
 
 ---
@@ -97,8 +139,8 @@ Log to Airtable ──── Save conversation
 **File:** `workflows/rag-match.workflow.json`
 
 ### Trigger
-- Called by WhatsApp Handler
-- Execute Workflow node
+- Called by WhatsApp Conversational
+- Execute Workflow node (ID: `zz2DVf8uEE6UeDGp`)
 
 ### Flow
 
@@ -256,7 +298,7 @@ Log Success
 **File:** `workflows/pdf-generation.workflow.json`
 
 ### Trigger
-- Called by WhatsApp Handler
+- Called by WhatsApp Conversational
 - Execute Workflow node
 
 ### Flow
@@ -308,7 +350,7 @@ Format Output ──── PDF URL
 **File:** `workflows/lead-export.workflow.json`
 
 ### Trigger
-- Called by WhatsApp Handler
+- Called by WhatsApp Conversational
 - Execute Workflow node
 
 ### Flow
@@ -366,6 +408,37 @@ Format Output
 
 ---
 
+## Session API
+
+The WhatsApp Conversational workflow uses a PostgreSQL-backed Session API for state persistence.
+
+**Endpoint:** `http://session-api:3001`
+
+### API Operations
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/session/:phone` | Load session state |
+| POST | `/session/:phone` | Save session state |
+| DELETE | `/session/:phone` | Clear session |
+
+### Session Data Structure
+
+```json
+{
+  "phone": "9899123456",
+  "state": {
+    "conversationHistory": [...],
+    "entities": {...},
+    "phase": "matching",
+    "lastRAGResult": {...}
+  },
+  "updatedAt": "2025-01-20T12:00:00Z"
+}
+```
+
+---
+
 ## Importing Workflows
 
 ### From n8n UI
@@ -400,10 +473,17 @@ Format Output
 
 ### Webhook Not Receiving Messages
 
-- Verify URL in Twilio console
+- Verify URL in Twilio console: `https://your-domain/webhook/whatsapp-conv`
 - Check that n8n is publicly accessible
 - Review n8n logs
 - Verify Twilio signature validation
+
+### Session Not Persisting
+
+- Check Session API is running: `docker-compose ps`
+- Verify PostgreSQL connection
+- Check session-api logs: `docker logs ana-session-api-1`
+- Test manually: `curl http://localhost:3001/session/9899123456`
 
 ### RAG Returns Incorrect Results
 
@@ -431,3 +511,22 @@ Format Output
 - Verify problem detection in intent extraction
 - Check targetProblems mapping in PDF ingestion
 - Review company profile update logic
+
+---
+
+## Future Enhancements
+
+The following features are planned for future releases:
+
+### Voice Message Support
+- Whisper API integration for audio transcription
+- Spanish language optimization
+- Audio download and processing nodes
+
+### Interactive Messages
+- Quick reply buttons (up to 3)
+- List messages for program selection
+- Confirmation buttons (yes/no)
+
+### Reference Implementation
+See `workflows/archive/whatsapp-handler.workflow.json` for reference implementation of these features.

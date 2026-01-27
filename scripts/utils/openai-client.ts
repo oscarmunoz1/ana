@@ -18,8 +18,12 @@ const openai = new OpenAI({
 });
 
 // Model configuration
-const CHAT_MODEL = process.env.OPENAI_MODEL ?? 'gpt-4o-mini';
+// Fine-tuned model for Ana: ft:gpt-4o-mini-2024-07-18:personal:ana-uruguay:Cz3DDdwh
+const CHAT_MODEL = process.env.OPENAI_MODEL ?? 'ft:gpt-4o-mini-2024-07-18:personal:ana-uruguay:Cz3DDdwh';
 const EMBEDDING_MODEL = process.env.OPENAI_EMBEDDING_MODEL ?? 'text-embedding-3-small';
+
+// Check if using fine-tuned model (for shorter prompts)
+const IS_FINE_TUNED = CHAT_MODEL.startsWith('ft:');
 
 /**
  * Generate a chat completion

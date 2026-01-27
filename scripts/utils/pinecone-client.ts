@@ -38,6 +38,23 @@ export interface ProgramVector {
   targetBillingRange?: string[];          // Eligible billing ranges
   departamentos?: string[];               // Target departments if applicable
   rubros?: string[];                      // Target industries if applicable
+  // Comprehensive financial fields
+  contrapartida?: string;                 // Counter-part contribution
+  aporteEquipoDedicacion?: string;        // Team dedication payment (critical!)
+  gastosReconocidos?: string[];           // Recognized expenses
+  gastosExcluidos?: string[];             // Excluded expenses
+  negociosExcluidos?: string[];           // Excluded business types
+  cronogramaDesembolsos?: string[];       // Disbursement schedule
+  videoPitch?: string;                    // Video pitch requirement
+  criteriosEvaluacion?: string[];         // Evaluation criteria
+  pagoIPE?: string;                       // IPE payment
+  etapasProyecto?: string[];              // Project stages
+  plazosEjecucion?: string;               // Execution deadlines
+  // Additional important fields
+  evaluacionIntermedia?: string[];        // Intermediate evaluation indicators
+  urlsRelevantes?: string[];              // Important URLs
+  definicionesEspeciales?: string[];      // Special definitions
+  restriccionesFinancieras?: string[];    // Financial restrictions
 }
 
 export interface VectorMatch {
@@ -84,6 +101,47 @@ function createSearchableText(program: ProgramVector): string {
     parts.push(`Industries: ${program.rubros.join(', ')}`);
   }
 
+  // New comprehensive fields for better search
+  if (program.contrapartida) {
+    parts.push(`Contrapartida: ${program.contrapartida}`);
+  }
+
+  if (program.gastosReconocidos?.length) {
+    parts.push(`Gastos reconocidos: ${program.gastosReconocidos.join(', ')}`);
+  }
+
+  if (program.gastosExcluidos?.length) {
+    parts.push(`Gastos excluidos: ${program.gastosExcluidos.join(', ')}`);
+  }
+
+  if (program.negociosExcluidos?.length) {
+    parts.push(`Negocios excluidos: ${program.negociosExcluidos.join(', ')}`);
+  }
+
+  if (program.cronogramaDesembolsos?.length) {
+    parts.push(`Cronograma desembolsos: ${program.cronogramaDesembolsos.join(', ')}`);
+  }
+
+  if (program.videoPitch) {
+    parts.push(`Video pitch: ${program.videoPitch}`);
+  }
+
+  if (program.criteriosEvaluacion?.length) {
+    parts.push(`Criterios evaluación: ${program.criteriosEvaluacion.join(', ')}`);
+  }
+
+  if (program.pagoIPE) {
+    parts.push(`Pago IPE: ${program.pagoIPE}`);
+  }
+
+  if (program.etapasProyecto?.length) {
+    parts.push(`Etapas proyecto: ${program.etapasProyecto.join(', ')}`);
+  }
+
+  if (program.plazosEjecucion) {
+    parts.push(`Plazos ejecución: ${program.plazosEjecucion}`);
+  }
+
   return parts.join('\n');
 }
 
@@ -114,6 +172,23 @@ export async function upsertProgram(program: ProgramVector): Promise<void> {
         targetBillingRange: program.targetBillingRange ?? [],
         departamentos: program.departamentos ?? [],
         rubros: program.rubros ?? [],
+        // New comprehensive fields
+        contrapartida: program.contrapartida ?? '',
+        aporteEquipoDedicacion: program.aporteEquipoDedicacion ?? '',
+        gastosReconocidos: program.gastosReconocidos ?? [],
+        gastosExcluidos: program.gastosExcluidos ?? [],
+        negociosExcluidos: program.negociosExcluidos ?? [],
+        cronogramaDesembolsos: program.cronogramaDesembolsos ?? [],
+        videoPitch: program.videoPitch ?? '',
+        criteriosEvaluacion: program.criteriosEvaluacion ?? [],
+        pagoIPE: program.pagoIPE ?? '',
+        etapasProyecto: program.etapasProyecto ?? [],
+        plazosEjecucion: program.plazosEjecucion ?? '',
+        // Additional important fields
+        evaluacionIntermedia: program.evaluacionIntermedia ?? [],
+        urlsRelevantes: program.urlsRelevantes ?? [],
+        definicionesEspeciales: program.definicionesEspeciales ?? [],
+        restriccionesFinancieras: program.restriccionesFinancieras ?? [],
         searchableText,
       },
     },

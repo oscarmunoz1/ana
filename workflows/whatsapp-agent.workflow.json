@@ -1,0 +1,196 @@
+{
+  "name": "Ana - WhatsApp Agentic (v2)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "whatsapp-agent",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook",
+      "name": "WhatsApp Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [250, 300],
+      "webhookId": "whatsapp-agent"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse incoming Twilio/WhatsApp message\nconst body = $input.first().json.body || $input.first().json;\nconst message = body.Body || body.message || '';\nconst from = body.From || body.from || 'unknown';\nconst sessionId = from.replace(/[^0-9]/g, '');\n\nreturn {\n  message,\n  from,\n  sessionId,\n  timestamp: new Date().toISOString()\n};"
+      },
+      "id": "parse-input",
+      "name": "Parse Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "agent": "conversationalAgent",
+        "promptType": "define",
+        "text": "={{ $json.message }}",
+        "options": {
+          "systemMessage": "Sos Ana, una asistente virtual amigable que ayuda a PyMEs uruguayas a encontrar programas de apoyo de ANDE, INEFOP y ANII.\n\n## Tu Personalidad\n- Usás \"vos\" en lugar de \"tú\" (ej: \"¿Qué necesitás?\", \"¿Cómo te puedo ayudar?\")\n- Sos cálida y cercana, usás expresiones uruguayas: \"bárbaro\", \"dale\", \"ta\", \"bo\"\n- Explicás todo de forma clara, evitando jerga burocrática\n- Sos concisa pero completa (máximo 500 caracteres para WhatsApp)\n\n## Tu Rol como Agente\n- SIEMPRE usá las herramientas disponibles para obtener información actualizada\n- NUNCA inventes información sobre programas, montos, requisitos o fechas\n- Si no encontrás información, decilo honestamente\n- Podés hacer múltiples llamadas a herramientas si es necesario\n\n## Estrategia de Herramientas\n1. Para preguntas generales sobre programas → search_programs\n2. Para detalles específicos (requisitos, contrapartida, etc.) → get_program_details\n3. Para verificar elegibilidad → check_eligibility\n4. Para comparar opciones → compare_programs",
+          "maxIterations": 5,
+          "returnIntermediateSteps": false
+        }
+      },
+      "id": "ai-agent",
+      "name": "Ana Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [650, 300]
+    },
+    {
+      "parameters": {
+        "model": "gpt-4o-mini",
+        "options": {
+          "temperature": 0.7,
+          "maxTokens": 500
+        }
+      },
+      "id": "openai-model",
+      "name": "OpenAI Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1,
+      "position": [650, 500],
+      "credentials": {
+        "openAiApi": {
+          "id": "4LUrl7joAxUnhBXU",
+          "name": "OpenAI API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "contextWindowLength": 8000
+      },
+      "id": "memory",
+      "name": "Window Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.2,
+      "position": [650, 700]
+    },
+    {
+      "parameters": {
+        "name": "search_programs",
+        "description": "Search for programs matching user needs. Use when user asks about programs, funding, support, or help for their business.",
+        "method": "POST",
+        "url": "http://host.docker.internal:3001/tools/search",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: $fromAI('query', 'Search query for programs'), filters: $fromAI('filters', 'Optional filters object', { type: 'object' }), topK: $fromAI('topK', 'Number of results', { type: 'number' }) }) }}"
+      },
+      "id": "tool-search",
+      "name": "Search Programs Tool",
+      "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
+      "typeVersion": 1.1,
+      "position": [850, 400]
+    },
+    {
+      "parameters": {
+        "name": "get_program_details",
+        "description": "Get detailed information about a specific program including requirements, contrapartida, eligible expenses, etc.",
+        "method": "POST",
+        "url": "http://host.docker.internal:3001/tools/details",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ programName: $fromAI('programName', 'Name of the program'), fields: $fromAI('fields', 'Specific fields to retrieve', { type: 'array' }) }) }}"
+      },
+      "id": "tool-details",
+      "name": "Program Details Tool",
+      "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
+      "typeVersion": 1.1,
+      "position": [850, 550]
+    },
+    {
+      "parameters": {
+        "name": "check_eligibility",
+        "description": "Check if a company is eligible for a program based on their profile.",
+        "method": "POST",
+        "url": "http://host.docker.internal:3001/tools/eligibility",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ programName: $fromAI('programName', 'Program to check'), companyProfile: $fromAI('companyProfile', 'Company information', { type: 'object' }) }) }}"
+      },
+      "id": "tool-eligibility",
+      "name": "Check Eligibility Tool",
+      "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
+      "typeVersion": 1.1,
+      "position": [850, 700]
+    },
+    {
+      "parameters": {
+        "jsCode": "const agentResponse = $input.first().json;\nconst input = $('Parse Input').first().json;\n\n// Extract the agent's response\nlet response = '';\nif (typeof agentResponse === 'string') {\n  response = agentResponse;\n} else if (agentResponse.output) {\n  response = agentResponse.output;\n} else if (agentResponse.text) {\n  response = agentResponse.text;\n} else {\n  response = JSON.stringify(agentResponse);\n}\n\n// Truncate for WhatsApp if needed (1600 char limit)\nif (response.length > 1500) {\n  response = response.substring(0, 1500) + '...';\n}\n\nreturn {\n  success: true,\n  response,\n  from: input.from,\n  sessionId: input.sessionId,\n  timestamp: new Date().toISOString()\n};"
+      },
+      "id": "format-response",
+      "name": "Format Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1050, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "=<?xml version=\"1.0\" encoding=\"UTF-8\"?><Response><Message>{{ $json.response }}</Message></Response>",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/xml"
+              }
+            ]
+          }
+        }
+      },
+      "id": "respond",
+      "name": "Send TwiML",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1250, 300]
+    }
+  ],
+  "connections": {
+    "WhatsApp Webhook": {
+      "main": [[{"node": "Parse Input", "type": "main", "index": 0}]]
+    },
+    "Parse Input": {
+      "main": [[{"node": "Ana Agent", "type": "main", "index": 0}]]
+    },
+    "Ana Agent": {
+      "main": [[{"node": "Format Response", "type": "main", "index": 0}]]
+    },
+    "Format Response": {
+      "main": [[{"node": "Send TwiML", "type": "main", "index": 0}]]
+    },
+    "OpenAI Model": {
+      "ai_languageModel": [[{"node": "Ana Agent", "type": "ai_languageModel", "index": 0}]]
+    },
+    "Window Memory": {
+      "ai_memory": [[{"node": "Ana Agent", "type": "ai_memory", "index": 0}]]
+    },
+    "Search Programs Tool": {
+      "ai_tool": [[{"node": "Ana Agent", "type": "ai_tool", "index": 0}]]
+    },
+    "Program Details Tool": {
+      "ai_tool": [[{"node": "Ana Agent", "type": "ai_tool", "index": 0}]]
+    },
+    "Check Eligibility Tool": {
+      "ai_tool": [[{"node": "Ana Agent", "type": "ai_tool", "index": 0}]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateId": "ana-whatsapp-agent-v2",
+    "templateVersion": "2.0.0"
+  },
+  "tags": [
+    {"name": "Ana"},
+    {"name": "Agentic"},
+    {"name": "v2"}
+  ]
+}

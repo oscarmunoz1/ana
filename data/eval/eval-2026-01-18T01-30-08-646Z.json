@@ -1,0 +1,176 @@
+{
+  "timestamp": "2026-01-18T01:30:08.646Z",
+  "totalTests": 9,
+  "passed": 7,
+  "failed": 2,
+  "overallScore": 0.8222222222222223,
+  "byCategory": {
+    "retrieval": {
+      "passed": 3,
+      "total": 3,
+      "score": 1
+    },
+    "factual": {
+      "passed": 1,
+      "total": 3,
+      "score": 0.6666666666666666
+    },
+    "conversation": {
+      "passed": 2,
+      "total": 2,
+      "score": 0.825
+    },
+    "eligibility": {
+      "passed": 1,
+      "total": 1,
+      "score": 0.75
+    }
+  },
+  "results": [
+    {
+      "testId": "R001",
+      "query": "Qué programas hay para emprendedores?",
+      "passed": true,
+      "score": 1,
+      "metrics": {
+        "retrievalAccuracy": 1,
+        "responseQuality": 1,
+        "toolUsage": [
+          "search_programs"
+        ]
+      },
+      "response": "¡Encontré algunos programas para emprendedores! 🚀 \n\n1. **Semilla ANDE**\n   - Impulsa la competitividad y desarrollo sostenible de pequeñas empresas.\n   \n2. **Semilla ANDE 2025**\n   - Similar al anterior, enfocado en nuevos emprendimientos sostenibles.\n   \n3. **Runaev 2025**\n   - Apoya el desarrollo y crecimiento de pymes en Uruguay.\n\n4. **Kits Digitales**\n   - Asistencia técnica para implementar herramientas digitales.\n   \n5. **Asistencia Técnica RUNAEV**\n   - Personalizada para micro y pequeñas empresas.\n\n¿Querés saber más sobre alguno en particular?",
+      "duration": 8806
+    },
+    {
+      "testId": "R002",
+      "query": "Necesito digitalizar mi empresa",
+      "passed": true,
+      "score": 1,
+      "metrics": {
+        "retrievalAccuracy": 1,
+        "responseQuality": 1,
+        "toolUsage": []
+      },
+      "response": "¡Bárbaro! Digitalizarse es clave. Para ayudarte mejor, contame:\n- ¿Cuántos empleados son?\n- ¿En qué departamento están?",
+      "duration": 1052
+    },
+    {
+      "testId": "R003",
+      "query": "Programas de ANDE para PyMEs",
+      "passed": true,
+      "score": 1,
+      "metrics": {
+        "retrievalAccuracy": 1,
+        "responseQuality": 1,
+        "toolUsage": [
+          "search_programs"
+        ]
+      },
+      "response": "Encontré algunos programas de ANDE para PyMEs:\n\n1. **Kits Digitales**  \n   Asistencia técnica para implementar herramientas digitales.\n\n2. **Semilla ANDE**  \n   Mejora la competitividad y desarrollo sostenible de pequeñas empresas.\n\n3. **Semilla ANDE 2025**  \n   Impulsa nuevos emprendimientos sostenibles y competitivos.\n\n4. **Runaev 2025**  \n   Apoyo para el desarrollo y crecimiento de PyMEs.\n\n5. **Asistencia Técnica RUNAEV**  \n   Asistencia personalizada para mantener habilitación RUNAEV.\n\n¿Querés más detalles sobre alguno?",
+      "duration": 6721
+    },
+    {
+      "testId": "F001",
+      "query": "Cuánto de contrapartida necesito para Semilla?",
+      "passed": true,
+      "score": 1,
+      "metrics": {
+        "factualAccuracy": 1,
+        "responseQuality": 1,
+        "toolUsage": [
+          "get_program_details"
+        ]
+      },
+      "response": "Para el programa **Semilla ANDE 2025**, necesitás una contrapartida del **20% del costo total**. \n\n¿Querés saber cómo postularte o los requisitos?",
+      "duration": 10902
+    },
+    {
+      "testId": "F002",
+      "query": "Qué gastos puedo cubrir con Semilla?",
+      "passed": false,
+      "score": 0.5,
+      "metrics": {
+        "factualAccuracy": 0,
+        "responseQuality": 1,
+        "toolUsage": [
+          "get_program_details"
+        ]
+      },
+      "response": "No tengo la info específica sobre gastos cubiertos de Semilla. Te recomiendo que consultes directamente con ANDE para detalles precisos. \n\n📧 semilla@ande.org.uy\n\n¿Necesitás algo más?",
+      "errors": [
+        "Missing info: Capacitación, Consultorías, Equipamiento"
+      ],
+      "duration": 8300
+    },
+    {
+      "testId": "F003",
+      "query": "Cuánto tiempo tengo para ejecutar el proyecto Semilla?",
+      "passed": false,
+      "score": 0.5,
+      "metrics": {
+        "factualAccuracy": 0,
+        "responseQuality": 1,
+        "toolUsage": [
+          "get_program_details"
+        ]
+      },
+      "response": "No tengo esa información específica. Te recomiendo consultar directamente con ANDE para los plazos de ejecución del proyecto Semilla. \n\n¿Querés que te pase un contacto?",
+      "errors": [
+        "Missing info: 12 meses"
+      ],
+      "duration": 4591
+    },
+    {
+      "testId": "C001",
+      "query": "Hola",
+      "passed": true,
+      "score": 0.95,
+      "metrics": {
+        "factualAccuracy": 1,
+        "responseQuality": 0.9,
+        "toolUsage": []
+      },
+      "response": "¡Hola! Soy Ana, tu asistente para PyMEs uruguayas 🇺🇾 ¿En qué te puedo ayudar hoy?",
+      "errors": [
+        "Missing Uruguayan Spanish expressions"
+      ],
+      "duration": 641
+    },
+    {
+      "testId": "C002",
+      "query": "Gracias",
+      "passed": true,
+      "score": 0.7,
+      "metrics": {
+        "factualAccuracy": 0.5,
+        "responseQuality": 0.9,
+        "toolUsage": []
+      },
+      "response": "¡Un gusto ayudarte! Cualquier cosa, escribime. ¡Éxitos! 👋",
+      "errors": [
+        "Missing info: nada",
+        "Missing Uruguayan Spanish expressions"
+      ],
+      "duration": 719
+    },
+    {
+      "testId": "E001",
+      "query": "Tengo una empresa de tecnología con 10 empleados, califico para algo?",
+      "passed": true,
+      "score": 0.75,
+      "metrics": {
+        "factualAccuracy": 0.5,
+        "responseQuality": 1,
+        "toolUsage": [
+          "search_programs"
+        ]
+      },
+      "response": "Mirá, encontré algunos programas que podrían interesarte:\n\n1. **Runaev 2025**\n   - Apoyo para el desarrollo y crecimiento de PyMEs.\n\n2. **Asistencia Técnica RUNAEV**\n   - Asistencia técnica personalizada para mantener habilitación RUNAEV.\n\n3. **Kits Digitales**\n   - Herramientas digitales para mipymes.\n\n4. **Semilla ANDE**\n   - Impulso a la competitividad y desarrollo sostenible.\n\n5. **Semilla ANDE 2025**\n   - Mejora de emprendimientos sostenibles.\n\nTe cuento los detalles de alguno en particular?",
+      "errors": [
+        "Missing info: requisitos"
+      ],
+      "duration": 3159
+    }
+  ]
+}

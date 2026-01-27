@@ -28,7 +28,7 @@
     {
       "parameters": {
         "resource": "chat",
-        "model": "gpt-4o-mini",
+        "model": "ft:gpt-4o-mini-2024-07-18:personal:ana-uruguay:Cz3DDdwh",
         "messages": {
           "values": [
             {
