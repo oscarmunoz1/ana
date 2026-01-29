@@ -55,6 +55,7 @@ services:
 
       # API Key for workflow management
       N8N_API_KEY: ana-dev-api-key-12345
+      N8N_PUBLIC_API_DISABLED: "false"
 
       # Timezone
       GENERIC_TIMEZONE: America/Montevideo

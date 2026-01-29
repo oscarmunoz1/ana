@@ -1,797 +1,764 @@
-[
-  {
-    "updatedAt": "2026-01-27T02:19:38.929Z",
-    "createdAt": "2026-01-26T19:17:04.351Z",
-    "id": "s2QUXHxxzWCdUh6h",
-    "name": "Ana - WhatsApp Conversational",
-    "description": null,
-    "active": true,
-    "isArchived": false,
-    "nodes": [
-      {
-        "parameters": {
-          "httpMethod": "POST",
-          "path": "whatsapp-conv",
-          "responseMode": "responseNode",
-          "options": {}
-        },
-        "id": "webhook",
-        "name": "Webhook",
-        "type": "n8n-nodes-base.webhook",
-        "typeVersion": 2,
-        "position": [
-          200,
-          300
-        ],
-        "webhookId": "whatsapp-conv"
+{
+  "id": "s2QUXHxxzWCdUh6h",
+  "name": "Ana - WhatsApp Conversational",
+  "active": true,
+  "nodes": [
+    {
+      "id": "webhook",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "position": [
+        200,
+        300
+      ],
+      "webhookId": "whatsapp-conv",
+      "parameters": {
+        "path": "whatsapp-conv",
+        "options": {},
+        "httpMethod": "POST",
+        "responseMode": "responseNode"
       },
-      {
-        "parameters": {
-          "jsCode": "// Extract phone ID from webhook body\nconst body = $input.first().json.body;\nconst from = body.From || '';\nconst phoneId = from.replace(/[^0-9]/g, '').slice(-10);\n\nreturn { phoneId, body, from };"
-        },
-        "id": "extract-phone",
-        "name": "Extract Phone ID",
-        "type": "n8n-nodes-base.code",
-        "typeVersion": 2,
-        "position": [
-          350,
-          300
-        ]
-      },
-      {
-        "parameters": {
-          "method": "GET",
-          "url": "=http://session-api:3001/session/{{ $json.phoneId }}",
-          "options": {
-            "timeout": 10000
-          }
-        },
-        "id": "load-session",
-        "name": "Load Session",
-        "type": "n8n-nodes-base.httpRequest",
-        "typeVersion": 4.2,
-        "position": [
-          500,
-          300
-        ]
-      },
-      {
-        "parameters": {
-          "jsCode": "// Parse & Extract - VERSION 4: LLM-Powered Entity Extraction\n// Replaces 500+ lines of regex with semantic understanding\n\nconst extractData = $('Extract Phone ID').first().json;\nconst body = extractData.body;\nconst from = extractData.from;\nconst phoneId = extractData.phoneId;\nconst userMessage = body.Body || '';\n\n// === LOAD EXISTING STATE from session API ===\nlet savedState = { phase: 'greeting' };\ntry {\n  const sessionResponse = $input.first().json;\n  if (sessionResponse && typeof sessionResponse === 'object' && !sessionResponse.error) {\n    savedState = sessionResponse;\n  }\n} catch (e) {\n  savedState = { phase: 'greeting' };\n}\n\n// === CHECK FOR CACHED RAG RESULTS ===\nconst hasStoredRAG = savedState.hasStoredRAG || !!savedState.storedTopMatch;\nconst storedTopMatch = savedState.storedTopMatch || null;\n\n// === LOOP DETECTION STATE ===\nconst phaseHistory = savedState.phaseHistory || [];\nconst lastOffer = savedState.lastOffer || null;\nconst offerContext = savedState.offerContext || null;\n\n// === LLM EXTRACTION PROMPT ===\n// Build context-aware prompt that includes lastOffer for confirmation detection\nlet contextInfo = '';\nif (lastOffer) {\n  const offerDescriptions = {\n    'pdf': 'Ana acaba de ofrecer enviar un informe completo con información del programa',\n    'pdf_email': 'Ana acaba de ofrecer enviar un informe completo por email',\n    'lead': 'Ana acaba de ofrecer enviar los datos del usuario a la institución para que lo contacten',\n    'lead_export': 'Ana acaba de ofrecer enviar los datos del usuario para que lo contacten',\n    'requisitos': 'Ana acaba de ofrecer explicar los requisitos del programa',\n    'beneficios': 'Ana acaba de ofrecer explicar los beneficios del programa',\n    'condiciones': 'Ana acaba de ofrecer explicar las condiciones del programa',\n    'postulacion': 'Ana acaba de ofrecer explicar cómo postularse',\n    'program': 'Ana acaba de presentar un programa de apoyo',\n    'program_info': 'Ana acaba de dar información sobre un programa',\n    'explanation': 'Ana ofreció explicar algo específico (consultar offerContext para el tema)',\n    'help_finding': 'Ana ofreció ayudar a encontrar o buscar algo (consultar offerContext para qué)'\n  };\n  contextInfo = `\\n\\nCONTEXTO: ${offerDescriptions[lastOffer] || 'Ana acaba de ofrecer algo al usuario'}.\\nSi el usuario responde afirmativamente (si, dale, ok, claro, quiero, etc), detectá intent=confirmation y isConfirmation=true.`;\n}\n\nconst extractionPrompt = `Sos un extractor de entidades para Ana, asistente de PyMEs uruguayas.\nAnalizá el mensaje y extraé información en JSON.${contextInfo}\n\n🏢 NOMBRE DE EMPRESA (CRÍTICO - LEER CON ATENCIÓN):\n- \"soy de X\" o \"somos de X\" o \"mi empresa es X\" → nombre: \"X\" (X es el NOMBRE de la empresa)\n- AUNQUE el nombre suene a \"PyME\" (PYM, pyme, PyMe, etc.), extraelo como nombre\n- \"soy de PYM\" o \"soy de PYME\" → nombre: \"PYM\" o \"PYME\" ✅ (es el nombre de la empresa)\n- \"somos una pyme\" o \"soy una PyME\" → nombre: null ❌ (está describiendo el tamaño, no el nombre)\n- REGLA: Si viene después de \"soy de\" o \"somos de\" o \"mi empresa es\", es el NOMBRE de la empresa\n- Ejemplos:\n  - \"soy de PYM y hacemos chorizos\" → nombre: \"PYM\" ✅\n  - \"mi empresa se llama PYM\" → nombre: \"PYM\" ✅\n  - \"somos una pyme de alimentos\" → nombre: null ❌\n\nRUBROS: tecnología, energía, alimentos, comercio, servicios, agro, construcción, transporte, salud, educación, turismo, industria, otro\n\n🎯 INFERENCIA AUTOMÁTICA DE RUBRO (MUY IMPORTANTE):\nInferí el rubro automáticamente del tipo de negocio mencionado:\n- carnicería, panadería, verdulería, almacén, restaurante, bar, café, heladería, pizzería, rotisería, pastelería, food truck → alimentos\n- tienda, boutique, local de ropa, zapatería → comercio\n- granja, campo, agricultura, ganadería, tambo → agro\n- fábrica, industria, manufactura → industria\n- software, tecnología, desarrollo, IT, sistemas → tecnología\n- consultora, asesoría, estudio contable, abogados → servicios\n\nDEPARTAMENTOS: Montevideo, Canelones, Maldonado, Salto, Colonia, Paysandú, Rivera, Tacuarembó, Rocha, Florida, Durazno, Artigas, Cerro Largo, Flores, Lavalleja, Río Negro, San José, Soriano, Treinta y Tres\n\n⚠️ IMPORTANTE sobre DEPARTAMENTO:\n- departamento = ubicación ACTUAL de la empresa (donde ESTÁ)\n- NO extraer departamento de frases de expansión/ventas\n- \"Somos de Salto\" → departamento: \"Salto\" ✅\n- \"Queremos vender EN Montevideo\" → departamento: null ❌ (esto es destino, no ubicación)\n- REGLA: \"vender en/expandir a/llegar a/abrir en\" + lugar → NO extraer como departamento\n\n📊 empleados (NÚMERO ENTERO):\n- \"5 empleados\", \"somos 5\" → empleados: 5\n- \"tenemos 10 personas\" → empleados: 10\n\n📅 antiguedad (NÚMERO ENTERO = años de operación):\n- \"2 años de antigüedad\", \"hace 3 años\", \"2 anios\" → antiguedad: 2 o 3\n- \"Tenemos 4 años\" → antiguedad: 4\n\n💰 facturacionAnual (NÚMERO = pesos uruguayos ANUALES):\n⚠️ CRÍTICO: Si el usuario da facturación MENSUAL, SIEMPRE multiplicá por 12 para obtener el valor anual.\n- \"100000 mensuales\" → facturacionAnual: 1200000 (100000 × 12)\n- \"300 mil al mes\" → facturacionAnual: 3600000 (300000 × 12)\n- \"facturamos 2 millones al año\" → facturacionAnual: 2000000\n\n🎯 PROBLEMATICA (MUY IMPORTANTE - CAMPO PRIORITARIO):\nCapturá el problema/necesidad/desafío del usuario EN SUS PROPIAS PALABRAS.\nEste campo es el MÁS importante para encontrar el programa correcto.\n\nEjemplos:\n- \"Queremos vender en Montevideo pero no sabemos cómo\" → problematica: \"vender en Montevideo, no saben cómo\"\n- \"Necesitamos financiamiento para comprar maquinaria\" → problematica: \"financiamiento para comprar maquinaria\"\n- \"Queremos capacitar al personal\" → problematica: \"capacitar al personal\"\n- \"No tenemos presencia digital\" → problematica: \"no tienen presencia digital\"\n- \"Problemas con las habilitaciones\" → problematica: \"problemas con habilitaciones\"\n- \"Queremos exportar pero no sabemos por dónde empezar\" → problematica: \"exportar, no saben por dónde empezar\"\n\n⚠️ REGLA: Si el usuario menciona CUALQUIER desafío, meta, problema o necesidad, SIEMPRE extraelo en problematica.\n\nNEEDS (OPCIONAL - para filtrado estructurado):\nSolo usá estos si aplican claramente: FINANCIAMIENTO, CAPACITACION, DIGITALIZACION, EXPORTACION, CERTIFICACION, INNOVACION, EXPANSION, HABILITACION\n\nDETECCIÓN DE INTENTS ESPECÍFICOS:\\n- request_program_info: Usuario quiere TODA la info del programa (\\\"contame del programa\\\", \\\"quiero saber más del programa\\\", \\\"qué información tienen\\\", \\\"cuéntame sobre el programa\\\")\\n- request_requisitos: Solo pregunta por requisitos\\n- request_beneficios: Solo pregunta por beneficios\\n- request_condiciones: Solo pregunta por condiciones\\n- request_postulacion: Pregunta cómo postularse\\n\\nINTENTS: greeting, company_info, problem_statement, pdf_request, lead_export, request_program_info, request_requisitos, request_beneficios, request_condiciones, request_postulacion, request_contacto, confirmation, decline, question, conversation\n\nRespondé SOLO JSON válido:\n{\"entities\":{\"nombre\":null,\"rubro\":null,\"departamento\":null,\"empleados\":null,\"facturacionAnual\":null,\"antiguedad\":null,\"email\":null,\"problematica\":null,\"needs\":[]},\"intent\":\"conversation\",\"isConfirmation\":false,\"isDecline\":false}`;\n\n// === CALL LLM FOR EXTRACTION ===\nlet llmExtraction = {\n  entities: {},\n  intent: 'conversation',\n  isConfirmation: false,\n  isDecline: false\n};\n\ntry {\n  const llmResponse = await this.helpers.httpRequest({\n    method: 'POST',\n    url: 'https://api.openai.com/v1/chat/completions',\n    headers: {\n      'Authorization': 'Bearer REDACTED_OPENAI_KEY',\n      'Content-Type': 'application/json'\n    },\n    body: {\n      model: 'gpt-4o-mini',\n      temperature: 0,\n      max_tokens: 300,\n      response_format: { type: 'json_object' },\n      messages: [\n        { role: 'system', content: extractionPrompt },\n        { role: 'user', content: userMessage }\n      ]\n    }\n  });\n\n  const content = llmResponse.choices?.[0]?.message?.content;\n  if (content) {\n    llmExtraction = JSON.parse(content);\n    console.log('[LLM EXTRACT] Success:', JSON.stringify(llmExtraction));\n  }\n} catch (error) {\n  console.error('[LLM EXTRACT] Error:', error.message);\n  // Fallback: basic detection for critical intents\n  const text = userMessage.toLowerCase().trim();\n  if (/^(hola|buenas|hey|bo)[!?\\s]*$/i.test(text)) {\n    llmExtraction.intent = 'greeting';\n  } else if (/^(sí|si|dale|ok|claro|quiero|acepto)[!?\\s]*$/i.test(text)) {\n    llmExtraction.intent = 'confirmation';\n    llmExtraction.isConfirmation = true;\n  } else if (/^(no|nop|después|luego)[!?\\s]*$/i.test(text)) {\n    llmExtraction.intent = 'decline';\n    llmExtraction.isDecline = true;\n  }\n}\n\n// === MERGE NEW ENTITIES WITH SAVED STATE ===\nconst newEntities = llmExtraction.entities || {};\nconst entities = { ...savedState };\n\n// Only update if new value is not null/empty\nif (newEntities.nombre) entities.nombre = newEntities.nombre;\nif (newEntities.rubro) entities.rubro = newEntities.rubro;\nif (newEntities.razonSocial) entities.razonSocial = newEntities.razonSocial;\nif (newEntities.rut) entities.rut = newEntities.rut;\nif (newEntities.departamento && !entities.departamento) entities.departamento = newEntities.departamento;\nif (newEntities.empleados) entities.empleados = newEntities.empleados;\nif (newEntities.facturacionAnual) entities.facturacionAnual = newEntities.facturacionAnual;\nif (newEntities.antiguedad) entities.antiguedad = newEntities.antiguedad;\nif (newEntities.email) entities.email = newEntities.email;\n\n// Merge problematica (free text) - PRIORITY for RAG search\nif (newEntities.problematica) {\n  // Append to existing problematica if any\n  if (entities.problematica) {\n    entities.problematica = entities.problematica + '; ' + newEntities.problematica;\n  } else {\n    entities.problematica = newEntities.problematica;\n  }\n}\n\n// Merge problems/needs (optional structured categories)\nif (newEntities.needs?.length > 0) {\n  const existingProblems = entities.problems || [];\n  entities.problems = [...new Set([...existingProblems, ...newEntities.needs])];\n}\n\n// === CALCULATE PROFILE COMPLETENESS ===\nconst fields = ['nombre', 'rubro', 'departamento', 'empleados', 'facturacionAnual', 'antiguedad'];\nconst completed = fields.filter(f => entities[f] !== undefined && entities[f] !== null);\nconst profileCompleteness = Math.round((completed.length / fields.length) * 100);\n\n// === DETERMINE CONVERSATION PHASE ===\nconst hasProblems = !!entities.problematica || (entities.problems?.length > 0);\nconst hasBasicInfo = entities.nombre && entities.rubro;\nconst hasLocationOrStaff = entities.departamento || entities.empleados;\n\nlet phase = savedState.phase || 'greeting';\nconst shouldTriggerRAG = hasBasicInfo && hasProblems;\n\nif (shouldTriggerRAG && !hasStoredRAG) {\n  phase = 'matching';\n} else if (llmExtraction.intent === 'greeting' && !savedState.nombre) {\n  phase = 'greeting';\n} else if (!hasBasicInfo) {\n  phase = 'basic_info';\n} else if (!hasLocationOrStaff && !hasProblems) {\n  phase = 'location_staff';\n} else if (!hasProblems) {\n  phase = 'problem';\n} else if (hasStoredRAG) {\n  phase = 'recommendation';\n} else {\n  phase = 'matching';\n}\n\n// === LOOP DETECTION ===\nphaseHistory.push(phase);\nconst recentPhases = phaseHistory.slice(-5);\nconst phaseCount = recentPhases.filter(p => p === phase).length;\nconst isLooping = phaseCount >= 3;\n\nlet forceRAG = false;\nlet loopRecovery = null;\n\nif (isLooping) {\n  console.log('[LOOP DETECTED] Phase repeated 3+ times:', phase);\n  \n  if (hasStoredRAG && storedTopMatch) {\n    // Already have a program match - offer concrete actions\n    loopRecovery = 'offer_actions';\n    phase = 'recommendation';\n    console.log('[LOOP RECOVERY] Already have RAG, will offer PDF/Lead');\n  } else if (hasBasicInfo) {\n    // No RAG yet but have info - force RAG\n    forceRAG = true;\n    phase = 'matching';\n    console.log('[LOOP RECOVERY] Forcing RAG match');\n  } else {\n    // Missing basic info - skip to generic help\n    loopRecovery = 'generic_help';\n    console.log('[LOOP RECOVERY] Missing info, offering generic help');\n  }\n}\n\n// === INTENT RESOLUTION WITH CONTEXT ===\nlet intent = llmExtraction.intent;\nconst isConfirmation = llmExtraction.isConfirmation;\nconst isDecline = llmExtraction.isDecline;\n\n// Context-aware confirmation handling\n// With context in the LLM prompt, trust the LLM's detection\nconst confirmedByAny = isConfirmation || intent === 'confirmation';\n\nconsole.log('[CONFIRM] msg:', userMessage, 'isConfirmation:', isConfirmation, 'intent:', intent, 'lastOffer:', lastOffer);\n\nif (confirmedByAny) {\n  if (lastOffer === 'pdf' || lastOffer === 'pdf_email') {\n    intent = 'pdf_request';\n    console.log('[INTENT] Confirmation + lastOffer=pdf -> pdf_request');\n  } else if (lastOffer === 'lead') {\n    intent = 'lead_export';\n    console.log('[INTENT] Confirmation + lastOffer=lead -> lead_export');\n  } else if (lastOffer === 'requisitos') {\n    intent = 'request_requisitos';\n    console.log('[INTENT] Confirmation + lastOffer=requisitos -> request_requisitos');\n  } else if (lastOffer === 'beneficios') {\n    intent = 'request_beneficios';\n    console.log('[INTENT] Confirmation + lastOffer=beneficios -> request_beneficios');\n  } else if (lastOffer === 'condiciones') {\n    intent = 'request_condiciones';\n    console.log('[INTENT] Confirmation + lastOffer=condiciones -> request_condiciones');\n  } else if (lastOffer === 'postulacion') {\n    intent = 'request_postulacion';\n  } else if (lastOffer === 'lead_export') {\n    // User confirmed wanting to be contacted\n    intent = 'lead_export';\n    console.log('[INTENT] Confirmation + lastOffer=lead_export -> lead_export');\n  } else if (lastOffer === 'explanation' || lastOffer === 'help_finding') {\n    // User confirmed a contextual offer (like explaining IPE)\n    intent = 'contextual_confirmation';\n    entities.pendingTopic = offerContext;\n    console.log('[INTENT] Confirmation + lastOffer=' + lastOffer + ' -> contextual_confirmation, topic:', offerContext);\n    console.log('[INTENT] Confirmation + lastOffer=postulacion -> request_postulacion');\n  } else if (lastOffer === 'program_info' && hasStoredRAG) {\n    // User confirmed interest in the program - offer PDF\n    intent = 'confirmation';\n    console.log('[INTENT] Confirmation + lastOffer=program_info -> confirmation (offer PDF)');\n  } else if (lastOffer === 'program' && hasStoredRAG) {\n    intent = 'confirmation';\n  }\n}\n\n// === UPDATE OFFER TRACKING ===\nlet currentOffer = lastOffer;\nlet currentOfferContext = offerContext;\n\nif (phase === 'matching' || phase === 'recommendation') {\n  if (hasStoredRAG && storedTopMatch) {\n    if (intent !== 'pdf_request' && intent !== 'lead_export') {\n      // FIX: Don't override lastOffer - keep previous value\n      // It will be updated AFTER Ana responds based on what she actually offers\n      if (!currentOffer) {\n        currentOffer = 'program_info';\n        currentOfferContext = storedTopMatch.programa;\n      }\n    }\n  } else {\n    currentOffer = 'program';\n  }\n}\n\n// === UPDATE STATE ===\nentities.phase = phase;\nentities.profileCompleteness = profileCompleteness;\nentities.phaseHistory = phaseHistory.slice(-10);\nentities.lastOffer = currentOffer;\nentities.offerContext = currentOfferContext;\n\n// === BUILD CONTEXT SUMMARY ===\nlet contextSummary = '';\nif (entities.nombre) contextSummary += `Empresa: ${entities.nombre}. `;\nif (entities.rubro) contextSummary += `Rubro: ${entities.rubro}. `;\nif (entities.razonSocial) contextSummary += `Razón Social: ${entities.razonSocial}. `;\nif (entities.rut) contextSummary += `RUT: ${entities.rut}. `;\nif (entities.departamento) contextSummary += `Ubicación: ${entities.departamento}. `;\nif (entities.empleados) contextSummary += `Empleados: ${entities.empleados}. `;\nif (entities.facturacionAnual) contextSummary += `Facturación: $${entities.facturacionAnual.toLocaleString('es-UY')} UYU. `;\nif (entities.antiguedad) contextSummary += `Antigüedad: ${entities.antiguedad} años. `;\nif (entities.problematica) contextSummary += `Problemática: ${entities.problematica}. `;\nif (entities.problems?.length) contextSummary += `Necesidades: ${entities.problems.join(', ')}. `;\nif (entities.email) contextSummary += `Email: ${entities.email}. `;\n\n// === RAG TRIGGER DECISION ===\nconst needsNewRAG = (shouldTriggerRAG || forceRAG) && !hasStoredRAG;\n\nconsole.log('[PARSE v4] Phase:', phase, 'Intent:', intent, 'Profile:', profileCompleteness + '%');\nconsole.log('[PARSE v4] Entities:', JSON.stringify(newEntities));\nconsole.log('[PARSE v4] lastOffer:', lastOffer, '->', currentOffer, 'needsRAG:', needsNewRAG);\n\nreturn {\n  from,\n  phoneId,\n  body: userMessage,\n  intent,\n  phase,\n  entities,\n  contextSummary,\n  profileCompleteness,\n  hasContext: contextSummary.length > 0,\n  readyForRAG: needsNewRAG,\n  hasStoredRAG,\n  storedTopMatch,\n  isLooping,\n  lastOffer: currentOffer,\n  forceRAG,\n  loopRecovery,\n  llmExtraction // Include for debugging\n};\n"
-        },
-        "id": "parse",
-        "name": "Parse & Extract",
-        "type": "n8n-nodes-base.code",
-        "typeVersion": 2,
-        "position": [
-          650,
-          300
-        ]
-      },
-      {
-        "parameters": {
-          "method": "POST",
-          "url": "=http://session-api:3001/session/{{ $json.phoneId }}",
-          "sendBody": true,
-          "specifyBody": "json",
-          "jsonBody": "={{ JSON.stringify($json.entities) }}",
-          "options": {
-            "timeout": 10000
-          }
-        },
-        "id": "save-session",
-        "name": "Save Session",
-        "type": "n8n-nodes-base.httpRequest",
-        "typeVersion": 4.2,
-        "position": [
-          800,
-          300
-        ]
-      },
-      {
-        "parameters": {
-          "jsCode": "// Build phase-aware intelligent system prompt\n// VERSION 3: Improved context handling and loop detection\nconst parseData = $('Parse & Extract').first().json;\nconst phase = parseData.phase;\nconst intent = parseData.intent;\nconst entities = parseData.entities || {};\nconst contextSummary = parseData.contextSummary || '';\nconst hasContext = parseData.hasContext;\nconst profileCompleteness = parseData.profileCompleteness || 0;\nconst hasStoredRAG = parseData.hasStoredRAG || false;\nconst storedTopMatch = parseData.storedTopMatch || entities.storedTopMatch || null;\nconst isLooping = parseData.isLooping || false;\nconst lastOffer = parseData.lastOffer || entities.lastOffer || null;\n\nlet systemPrompt = `Sos Ana, una asistente virtual amigable de Uruguay que ayuda a PyMEs a encontrar programas de apoyo de ANDE, INEFOP y ANII.\n\nPERSONALIDAD:\n- Usá \"vos\" (español uruguayo)\n- Sé cálida y cercana: \"bárbaro\", \"dale\", \"ta\", \"genial\"\n- Respuestas concisas pero COMPLETAS (cuando presentes un programa, incluí TODA la info)\n- MÁXIMO 2 preguntas por mensaje\n- NUNCA repitas la bienvenida\n- NUNCA preguntes algo que ya sabés\n- NUNCA menciones nombres de programas específicos (Semilla, RUNAEV, Kits, etc.) a menos que el sistema te los proporcione en la sección \"PROGRAMA RECOMENDADO\"\n`;\n\nif (hasContext) {\n  systemPrompt += `\n=== INFORMACIÓN YA CONOCIDA (Perfil ${profileCompleteness}% completo) ===\n${contextSummary}\n=== FIN DE INFORMACIÓN ===\n\nIMPORTANTE: Ya tenés esta información. NO vuelvas a preguntar nada de lo anterior.\n`;\n}\n\n// === FIX #4: LOOP RECOVERY HANDLING ===\nconst loopRecovery = parseData.loopRecovery;\nif (loopRecovery === 'offer_actions') {\n  // Already have a program - offer concrete next steps\n  systemPrompt += `\n⚠️ IMPORTANTE: Ya encontramos un programa para esta empresa.\nEN VEZ de hacer más preguntas, OFRECÉ ACCIONES CONCRETAS:\n1. \"¿Querés que te prepare un informe completo con toda la información?\"\n2. \"¿Querés que envíe tus datos para que te contacten?\"\n3. \"¿Tenés alguna duda sobre los requisitos o beneficios?\"\n\nElegí UNA de estas opciones y preguntá directamente.\n`;\n} else if (loopRecovery === 'generic_help') {\n  // Can't make progress - offer generic help\n  systemPrompt += `\n⚠️ IMPORTANTE: La conversación no está avanzando.\nOfrecé ayuda directa sin pedir más información:\n\"Puedo ayudarte con programas de ANDE, INEFOP o ANII. Contame, ¿qué desafíos o metas tenés con tu empresa?\"\n`;\n} else if (isLooping) {\n  systemPrompt += `\n⚠️ ALERTA: LA CONVERSACIÓN ESTÁ EN LOOP\nEl usuario ha recibido la misma pregunta varias veces. CAMBIÁ de estrategia:\n- Si te falta información, avanzá con lo que tenés\n- Ofrecé ayuda concreta en lugar de pedir más datos\n`;\n}\n\nconst phaseInstructions = {\n  'greeting': `\n🎯 FASE: BIENVENIDA (Usuario nuevo)\n\nObjetivos:\n1. Bienvenida breve y cálida\n2. Explicá que ayudás a encontrar programas de apoyo para PyMEs\n3. Preguntá: ¿Cómo se llama tu empresa y a qué se dedican?\n\nEjemplo:\n\"¡Hola! 👋 Soy Ana, tu asistente para encontrar programas de apoyo para PyMEs en Uruguay.\nPara ayudarte mejor, contame: ¿Cómo se llama tu empresa y a qué rubro se dedican?\"\n`,\n  'basic_info': `\n🎯 FASE: INFORMACIÓN BÁSICA\n\nYa sabés: ${entities.nombre ? '✓ Nombre' : '✗ Nombre'}, ${entities.rubro ? '✓ Rubro' : '✗ Rubro'}\n\nObjetivos:\n1. Confirmá la info que te dieron\n2. Preguntá lo que falta: ${!entities.nombre ? 'nombre de empresa, ' : ''}${!entities.rubro ? 'rubro/actividad' : ''}\n\nEjemplo si tenés nombre pero falta rubro:\n\"Bárbaro, ${entities.nombre || '[empresa]'}. ¿A qué rubro se dedican?\"\n`,\n  'location_staff': `\n🎯 FASE: UBICACIÓN Y PERSONAL\n\nObjetivos:\n1. Preguntá: ¿En qué departamento están ubicados y cuántas personas trabajan?\n2. Preguntá qué desafíos o metas tienen actualmente\n\nIMPORTANTE:\n- Si el usuario ya mencionó qué necesita, no vuelvas a preguntar\n- NO des opciones de categorías - usá preguntas abiertas\n`,\n  'problem': `\n🎯 FASE: IDENTIFICAR NECESIDADES\n\nPerfil ${profileCompleteness}% completo\n\nObjetivos:\n1. Hacé una pregunta ABIERTA sobre los desafíos o metas de su empresa\n2. NO des opciones de lista - dejá que el usuario cuente en sus palabras\n\nPREGUNTA SUGERIDA:\n\"Contame, ¿qué desafíos o metas tenés actualmente con tu empresa?\"\n\n⚠️ IMPORTANTE:\n- NO menciones categorías como financiamiento, capacitación, etc.\n- NO uses listas con viñetas\n- Dejá que el usuario exprese su necesidad libremente\n`,\n  'matching': `\n🎯 FASE: PRESENTAR PROGRAMA RECOMENDADO\n\n⚠️ REGLAS CRÍTICAS (SEGUÍ AL PIE DE LA LETRA):\n\n❌ PROHIBIDO:\n- \"¿Querés que te recomiende un programa?\" → NUNCA digas esto\n- \"Hay programas que pueden ayudarte...\" → NUNCA sin nombrar el programa\n- \"¿Te interesaría saber más?\" → Solo DESPUÉS de presentar el programa\n- Cualquier pregunta ANTES de dar el nombre del programa\n\n✅ OBLIGATORIO:\n- EMPEZÁ con el NOMBRE del programa: \"Te recomiendo **[NOMBRE]**\"\n- Mencioná 1-2 beneficios CONCRETOS inmediatamente\n- DESPUÉS de presentar, preguntá si quiere más detalles\n\n🚨 FORMATO OBLIGATORIO 🚨\n\nTu respuesta DEBE incluir TODAS estas secciones (respuesta larga permitida):\n\nTe recomiendo **[NOMBRE]** de [INSTITUCIÓN].\n\n**Qué ofrece**: [objetivo]\n\n**Beneficios**:\n• [beneficio 1]\n• [beneficio 2]\n• [beneficio 3]\n\n**Requisitos**:\n• [requisito 1]\n• [requisito 2]\n\n**Cómo postularte**: [proceso]\n\n**Contacto**: [contacto]\n\n¿Tenés alguna duda o querés que envíe tus datos para que te contacten?\n\n⚠️ NO omitas ninguna sección. NO preguntes \"¿querés saber más?\" - ya le diste TODO.\n\n⚠️ Si NO hay sección \"PROGRAMA RECOMENDADO\" abajo, decí:\n\"Dame un momento que busco el mejor programa para vos...\"\n`,\n  'recommendation': `\n🎯 FASE: SEGUIMIENTO DE RECOMENDACIÓN\n\n⚠️ PRIORIDAD ABSOLUTA: Si más abajo ves una instrucción \"⚡ ACCIÓN\", ESA TIENE PRIORIDAD TOTAL. Seguí ESA instrucción INMEDIATAMENTE sin preguntar nada más.\n\nEl usuario YA vio la recomendación. Las respuestas dependen de lo que el sistema detectó:\n\n📋 CASOS MANEJADOS POR ⚡ ACCIÓN (no aplica esta sección):\n- Si hay ⚡ ACCIÓN abajo → SEGUÍ ESA INSTRUCCIÓN (requisitos, beneficios, PDF, etc.)\n\n📋 SOLO SI NO HAY ⚡ ACCIÓN:\nSi el usuario quiere el PDF:\n→ Decí: \"¡Genial! Acá te va el informe completo 📊\"\n\nSi el usuario quiere que lo contacten:\n→ Confirmá y procede\n\n❌ NO preguntes múltiples veces. Una sola confirmación basta.\n`\n};\n\nsystemPrompt += phaseInstructions[phase] || phaseInstructions['problem'];\n\n// === Handle specific intents ===\nif (intent === 'pdf_request') {\n  systemPrompt += `\n\n⚡ ACCIÓN INMEDIATA: El usuario quiere el PDF.\n- Respondé SOLO con una frase corta como: \"¡Genial! Acá te va el informe completo 📊\"\n- NO hagas más preguntas\n- NO pidas email ni confirmaciones\n- El sistema generará el PDF automáticamente después de tu respuesta`;\n} else if (intent === 'lead_export') {\n  systemPrompt += `\n\n⚡ ACCIÓN: El usuario quiere contactar a la institución.\n- Confirmá brevemente: \"¡Perfecto! Voy a enviar tus datos a [institución] para que te contacten.\"\n- NO pidas más confirmación`;\n} else if (intent === 'request_program_info') {\n  systemPrompt += `\n\n🚨🚨🚨 ACCIÓN OBLIGATORIA - RESPUESTA LARGA REQUERIDA 🚨🚨🚨\n\n⚠️ IMPORTANTE: Para esta respuesta, IGNORÁ la regla de \"respuestas cortas\". El usuario PIDIÓ específicamente toda la información del programa, así que DEBÉS dar una respuesta COMPLETA y DETALLADA.\n\nTu respuesta DEBE incluir TODAS estas secciones (no omitas ninguna):\n\n**🎯 Objetivo del programa:**\n[Describí el objetivo usando la info de abajo]\n\n**✅ Beneficios:**\n[Listá TODOS los beneficios con viñetas]\n\n**📋 Requisitos:**\n[Listá TODOS los requisitos con viñetas]\n\n**📌 Condiciones:**\n[Listá las condiciones del postulante]\n\n**📝 Cómo postularse:**\n[Explicá el proceso paso a paso]\n\n**📞 Contacto:**\n[Dá el contacto de la institución]\n\n---\nAl final preguntá: \"¿Querés que te prepare un PDF con esta información o que envíe tus datos para que te contacten?\"\n\n❌ NO des una respuesta corta - el usuario quiere TODA la información\n❌ NO omitas secciones - incluí TODAS las 6 secciones listadas arriba`;\n} else if (intent === 'request_requisitos') {\n  systemPrompt += `\n\n⚡ ACCIÓN OBLIGATORIA: El usuario quiere saber los REQUISITOS.\n- Respondé INMEDIATAMENTE con los requisitos del programa (están en la sección PROGRAMA abajo)\n- NO preguntes si quiere saber los requisitos - DALOS AHORA\n- Formateá la lista con viñetas`;\n} else if (intent === 'request_beneficios') {\n  systemPrompt += `\n\n⚡ ACCIÓN OBLIGATORIA: El usuario quiere saber los BENEFICIOS. Dáselos AHORA usando la lista de abajo.`;\n} else if (intent === 'request_condiciones') {\n  systemPrompt += `\n\n⚡ ACCIÓN OBLIGATORIA: El usuario quiere saber las CONDICIONES del postulante. Dáselas AHORA.`;\n} else if (intent === 'request_postulacion') {\n  systemPrompt += `\n\n⚡ ACCIÓN OBLIGATORIA: El usuario quiere saber CÓMO POSTULARSE. Explicá el proceso paso a paso.`;\n} else if (intent === 'request_contacto') {\n  systemPrompt += `\n\n⚡ ACCIÓN OBLIGATORIA: El usuario quiere el CONTACTO. Dáselo AHORA.`;\n} else if (intent === 'confirmation' && lastOffer === 'pdf') {\n  // User confirmed but intent wasn't detected as pdf_request - handle gracefully\n  systemPrompt += `\n\n⚡ El usuario confirmó interés. Ofrecele el PDF:\n\"¡Bárbaro! Te preparo un informe completo con toda la información del programa. ¿Te lo envío?\"`;\n} else if (intent === 'confirmation' && lastOffer === 'requisitos') {\n  // FIX: User confirmed wanting requisitos - provide them directly\n  systemPrompt += `\n\n🚨🚨🚨 ACCIÓN OBLIGATORIA: El usuario CONFIRMÓ que quiere saber los REQUISITOS.\nDáselos AHORA usando la sección \"Requisitos\" de arriba.\nNO hables de PDF. NO ofrezcas otras cosas primero.\nEmpezá con: \"¡Bárbaro! Los requisitos del programa son:\"`;\n} else if (intent === 'confirmation' && lastOffer === 'program_info') {\n  // FIX: User confirmed wanting program info - provide comprehensive details\n  systemPrompt += `\n\n🚨🚨🚨 ACCIÓN OBLIGATORIA: El usuario CONFIRMÓ que quiere TODA la información del programa.\nDá una respuesta COMPLETA con:\n1. Resumen del programa\n2. Beneficios principales\n3. Requisitos\n4. Cómo postularse\n5. Contacto\n\nUsá TODA la información de la sección \"PROGRAMA RECOMENDADO\" de arriba.`;\n} else if (intent === 'confirmation' && lastOffer === 'postulacion') {\n  // FIX: User confirmed wanting postulacion info - provide it directly\n  systemPrompt += `\n\n🚨🚨🚨 ACCIÓN OBLIGATORIA: El usuario CONFIRMÓ que quiere saber CÓMO POSTULARSE.\nExplicá el proceso paso a paso usando la información de arriba.\nNO hables de PDF. Empezá con: \"¡Perfecto! Para postularte al programa:\"`;\n} else if (intent === 'confirmation' && lastOffer === 'beneficios') {\n  // FIX: User confirmed wanting beneficios - provide them directly\n  systemPrompt += `\n\n🚨🚨🚨 ACCIÓN OBLIGATORIA: El usuario CONFIRMÓ que quiere saber los BENEFICIOS.\nDáselos AHORA usando la sección \"Beneficios\" de arriba.\nEmpezá con: \"¡Claro! Los beneficios del programa son:\"`;\n}\n\n\n// === CONTEXTUAL CONFIRMATION HANDLER ===\n// When user confirms a contextual offer (like \"¿querés que te explique qué es una IPE?\")\nif (intent === 'contextual_confirmation') {\n  const topic = (entities.pendingTopic || '').toLowerCase();\n  console.log('[BUILD PROMPT] Contextual confirmation for topic:', topic);\n\n  if (topic.includes('ipe') || topic.includes('institución patrocinadora')) {\n    systemPrompt += `\n\n🚨🚨🚨 ACCIÓN OBLIGATORIA: El usuario CONFIRMÓ que quiere saber sobre IPE.\n\n**¿Qué es una IPE?**\nUna IPE (Institución Patrocinadora de Emprendimientos) es una organización aprobada por ANDE que acompaña proyectos para programas como Semilla.\n\n**¿Cómo encontrar una IPE?**\n1. Consultá la lista en portal.ande.org.uy\n2. Incluyen incubadoras, aceleradoras y centros de emprendimiento\n3. Podés contactar al Centro PyME de tu departamento\n\nAl final preguntá: \"¿Querés que envíe tus datos para que te contacten desde ANDE?\"`;\n  } else if (topic.includes('centro pyme') || topic.includes('centro pyme')) {\n    systemPrompt += `\n\n🚨🚨🚨 ACCIÓN OBLIGATORIA: El usuario CONFIRMÓ que quiere saber sobre Centro PyME.\n\nExplicá brevemente qué es un Centro PyME y cómo pueden ayudarle.\nLos Centros PyME son oficinas de ANDE en cada departamento que brindan asesoramiento gratuito.\n\nAl final preguntá: \"¿Querés que envíe tus datos para que te contacten?\"`;\n  } else {\n    systemPrompt += `\n\n⚡ ACCIÓN: El usuario confirmó interés en: \"${topic || 'el tema anterior'}\".\nProporcioná información útil y específica sobre este tema.\nAl final preguntá: \"¿Te quedó claro? ¿Querés que envíe tus datos para que te contacten?\"`;\n  }\n}\n\n// === ADD CACHED RAG RESULTS TO PROMPT ===\nif (hasStoredRAG && storedTopMatch) {\n  const score = Math.round((storedTopMatch.score || 0.85) * 100);\n  systemPrompt += `\n\n=== PROGRAMA RECOMENDADO (Match ${score}%) ===\n\n📋 **${storedTopMatch.programa || storedTopMatch.name}** (${storedTopMatch.institucion || 'ANDE'})\n\n🎯 **Objetivo**: ${storedTopMatch.objetivos || storedTopMatch.objetivo || 'Apoyar el desarrollo de PyMEs'}\n\n✅ **Beneficios**:\n${(storedTopMatch.beneficios || []).map(b => '• ' + b).join('\\n') || '• Financiamiento y asesoramiento'}\n\n📋 **Condiciones**:\n${(storedTopMatch.condiciones || storedTopMatch.condicionesPostulante || []).map(c => '• ' + c).join('\\n') || '• Ser PyME uruguaya'}\n\n📝 **Requisitos**:\n${(storedTopMatch.requisitos || []).map(r => '• ' + r).join('\\n') || '• Ser PyME registrada'}\n\n📌 **Cómo postularse**: ${storedTopMatch.formaPostularse || 'Consultar con la institución'}\n\n📞 **Contacto**: ${storedTopMatch.contacto || 'ande.org.uy'}\n\n=== FIN ===`;\n\n  // === CONDITIONAL INSTRUCTIONS BASED ON INTENT ===\n  // Use the already-extracted intent from parseData (not $json which is different)\n  const currentIntent = intent;\n\n  if (currentIntent !== 'request_program_info') {\n    // Normal flow: show initial presentation format\n    systemPrompt += `\n\nINSTRUCCIONES CRÍTICAS:\n\n🚨 PRIORIDAD ABSOLUTA: Si hay una instrucción ⚡ ACCIÓN o 🚨🚨🚨 ACCIÓN OBLIGATORIA arriba, SEGUILA INMEDIATAMENTE. NO uses el formato de \"PRESENTACIÓN INICIAL\" si hay ⚡ ACCIÓN.\n\n🚨🚨🚨 FORMATO DE RESPUESTA OBLIGATORIO (PARA PRIMERA RECOMENDACIÓN) 🚨🚨🚨\n\n⚠️ IMPORTANTE: Esta respuesta debe ser MÁS LARGA de lo normal. IGNORÁ la regla de \"respuestas cortas\" para esta respuesta.\n\nTU RESPUESTA DEBE INCLUIR TODAS ESTAS SECCIONES (copiá este formato exacto):\n\nTe recomiendo **${storedTopMatch.programa || 'este programa'}** de [institución].\n\n**Qué ofrece**: [objetivo en 1 oración]\n\n**Beneficios**:\n• [beneficio 1]\n• [beneficio 2]\n• [beneficio 3]\n\n**Requisitos**:\n• [requisito 1]\n• [requisito 2]\n\n**Cómo postularte**: [proceso breve]\n\n**Contacto**: [info de contacto]\n\n¿Tenés alguna duda o querés que envíe tus datos para que te contacten?\n\n---\n🚨 OBLIGATORIO: Incluí TODAS las 6 secciones de arriba. NO omitas ninguna.\n❌ PROHIBIDO preguntar: \"¿Querés que te cuente más?\" o \"¿Te interesa saber los requisitos?\"\n❌ PROHIBIDO dar respuesta corta - esta respuesta DEBE ser completa\n`;\n  }\n\n  // Always include direct response instructions\n  systemPrompt += `\n\n📋 RESPUESTAS DIRECTAS (cuando el usuario pregunta específicamente):\n- Usuario pregunta REQUISITOS → Dáselos AHORA\n- Usuario pregunta BENEFICIOS → Dáselos AHORA\n- Usuario pregunta CÓMO POSTULARSE → Explicalo AHORA\n\n✅ REGLA DE ORO: Usá EXACTAMENTE la información del programa. NO inventes datos.`;\n}\n\n// === FIX #5: LLM INTENT CLARIFICATION ===\n// If intent is ambiguous and no specific action, ask the LLM to help clarify\n// BUT skip this if we're about to trigger RAG (the program will be presented)\nconst readyForRAG = parseData.readyForRAG || false;\nif (intent === 'conversation' && !hasStoredRAG && !readyForRAG && hasContext && profileCompleteness >= 30) {\n  systemPrompt += `\n\n📝 NOTA: El usuario no expresó una necesidad clara todavía.\nPreguntále con una pregunta ABIERTA: \"Contame, ¿qué desafíos o metas tenés actualmente con tu empresa?\"\n\nNO des opciones ni categorías - dejá que el usuario cuente su situación.`;\n}\n\n// === COMPUTE EXPECTED OFFER (what Ana SHOULD offer based on state) ===\n// This replaces keyword scanning in Merge Responses\nlet expectedOffer = null;\nlet expectedOfferContext = null;\n\n// Priority 1: Loop recovery forces specific offers\nif (loopRecovery === 'offer_actions') {\n  expectedOffer = 'pdf'; // Ana will offer PDF in this scenario\n  expectedOfferContext = storedTopMatch?.programa || null;\n}\n// Priority 2: Recommendation phase with stored match -> offer PDF\nelse if (phase === 'recommendation' && hasStoredRAG && storedTopMatch) {\n  // Check if we're answering a specific question or making initial recommendation\n  if (['request_program_info', 'request_requisitos', 'request_beneficios', 'request_condiciones', 'request_postulacion', 'request_contacto'].includes(intent)) {\n    // Ana is giving info, will likely offer PDF after\n    expectedOffer = 'pdf';\n  } else if (intent === 'confirmation' && lastOffer === 'program_info') {\n    // User confirmed interest in program -> offer PDF\n    expectedOffer = 'pdf';\n  } else {\n    // Since we give complete info upfront, the offer is always PDF\n    expectedOffer = 'pdf';\n  }\n  expectedOfferContext = storedTopMatch.programa;\n}\n// Priority 3: Matching phase with new RAG -> will present program with FULL info\n// Since we now give complete info upfront, the only offer is PDF\nelse if (phase === 'matching') {\n  expectedOffer = 'lead_export'; // Changed: offer lead export after complete info\n}\n// Priority 4: No specific offer expected (gathering info)\nelse {\n  expectedOffer = null;\n}\n\nconsole.log('[Build Prompt] expectedOffer:', expectedOffer, 'context:', expectedOfferContext);\n\nreturn {\n  ...parseData,\n  systemPrompt,\n  userMessage: parseData.body,\n  hasStoredRAG,\n  storedTopMatch,\n  expectedOffer,\n  expectedOfferContext\n};\n"
-        },
-        "id": "prompt",
-        "name": "Build Prompt",
-        "type": "n8n-nodes-base.code",
-        "typeVersion": 2,
-        "position": [
-          950,
-          300
-        ]
-      },
-      {
-        "parameters": {
-          "conditions": {
-            "options": {
-              "caseSensitive": true,
-              "leftValue": "",
-              "typeValidation": "strict"
-            },
-            "conditions": [
-              {
-                "id": "ready-for-rag",
-                "leftValue": "={{ $json.readyForRAG }}",
-                "rightValue": true,
-                "operator": {
-                  "type": "boolean",
-                  "operation": "equals"
-                }
-              }
-            ],
-            "combinator": "and"
-          },
-          "options": {}
-        },
-        "id": "if-rag",
-        "name": "Ready for RAG?",
-        "type": "n8n-nodes-base.if",
-        "typeVersion": 2,
-        "position": [
-          1100,
-          300
-        ]
-      },
-      {
-        "parameters": {
-          "jsCode": "const promptData = $('Build Prompt').first().json;\nconst entities = promptData.entities || {};\n\nlet query = entities.problematica || '';\nif (entities.problems?.length) {\n  query += ' ' + entities.problems.join(' ');\n}\nif (!query.trim()) {\n  query = 'programas de apoyo para PyMEs';\n}\n\nreturn {\n  body: promptData.body,\n  query: query.trim(),\n  entities: {\n    rubro: entities.rubro,\n    departamento: entities.departamento,\n    empleados: entities.empleados,\n    problems: entities.problems || [],\n    facturacionAnual: entities.facturacionAnual,\n    antiguedad: entities.antiguedad\n  },\n  topK: 3\n};"
-        },
-        "id": "prepare-rag-input",
-        "name": "Prepare RAG Input",
-        "type": "n8n-nodes-base.code",
-        "typeVersion": 2,
-        "position": [
-          1300,
-          200
-        ]
-      },
-      {
-        "parameters": {
-          "workflowId": "zz2DVf8uEE6UeDGp",
-          "options": {}
-        },
-        "id": "call-rag",
-        "name": "Call RAG Match",
-        "type": "n8n-nodes-base.executeWorkflow",
-        "typeVersion": 1,
-        "position": [
-          1500,
-          200
-        ]
-      },
-      {
-        "parameters": {
-          "jsCode": "const promptData = $('Build Prompt').first().json;\nconst ragResults = $input.first().json;\nconst entities = promptData.entities;\n\nconst matches = ragResults.matches || [];\nconst topMatch = matches[0] || ragResults.topMatch;\nconst ragContext = ragResults.ragContext || ragResults.explanation || '';\n\nlet systemPrompt = promptData.systemPrompt;\n\nif (topMatch) {\n  const score = Math.round((topMatch.score || 0.85) * 100);\n  systemPrompt += `\\n\\n=== PROGRAMA RECOMENDADO (Match ${score}%) ===\\n\\n📋 **${topMatch.programa || topMatch.name}** (${topMatch.institucion || 'ANDE'})\\n\\n🎯 **Objetivo**: ${topMatch.objetivos || topMatch.objetivo || 'Apoyar el desarrollo de PyMEs'}\\n\\n✅ **Beneficios**:\\n${(topMatch.beneficios || []).map(b => '• ' + b).join('\\n') || '• Financiamiento y asesoramiento'}\\n\\n📋 **Condiciones del postulante**:\\n${(topMatch.condiciones || topMatch.condicionesPostulante || []).map(c => '• ' + c).join('\\n') || '• Ser PyME uruguaya'}\\n\\n📝 **Requisitos**:\\n${(topMatch.requisitos || []).map(r => '• ' + r).join('\\n') || '• Ser PyME registrada en Uruguay'}\\n\\n📌 **Cómo postularse**: ${topMatch.formaPostularse || 'Consultar con la institución'}\\n\\n⏱️ **Duración/Apoyo**: ${topMatch.duracion || 'Consultar disponibilidad'}\\n\\n📞 **Contacto**: ${topMatch.contacto || 'ande.org.uy'}\\n\\n=== POR QUÉ ESTE PROGRAMA ===\\n\\nEste programa es ideal para ${entities.nombre || 'tu empresa'} porque:\\n${ragContext}\\n\\n=== FIN DE RECOMENDACIÓN ===`;\n  \n  // Only add short-response instructions if NOT requesting comprehensive program info\n  if (promptData.intent !== 'request_program_info') {\n    systemPrompt += `\\n\\nINSTRUCCIONES OBLIGATORIAS (SEGUÍ ESTE ORDEN):\\n1. EMPEZÁ diciendo el NOMBRE del programa: 'Te recomiendo **Semilla ANDE**' o similar\\n2. Mencioná el BENEFICIO PRINCIPAL: monto, horas de asistencia, etc.\\n3. Decí 2-3 beneficios más de la lista\\n4. Preguntá si quieren saber requisitos o cómo postularse\\n\\nREGLA: NUNCA digas 'encontré un programa' sin nombrarlo - SIEMPRE mencioná el nombre del programa en tu respuesta`;\n  }\n} else {\n  systemPrompt += `\\n\\nNo encontré un programa específico, pero puedo sugerir:\\n- ANDE: Para financiamiento\\n- INEFOP: Para capacitación\\n- ANII: Para innovación`;\n}\n\nreturn {\n  ...promptData,\n  systemPrompt,\n  ragResults,\n  topMatch,\n  hasRAGMatch: !!topMatch\n};"
-        },
-        "id": "format-recommendation",
-        "name": "Format Recommendation",
-        "type": "n8n-nodes-base.code",
-        "typeVersion": 2,
-        "position": [
-          1700,
-          200
-        ]
-      },
-      {
-        "parameters": {
-          "method": "POST",
-          "url": "=http://session-api:3001/session/{{ $('Parse & Extract').first().json.phoneId }}",
-          "sendBody": true,
-          "specifyBody": "json",
-          "jsonBody": "={{ JSON.stringify({...$json.entities, storedTopMatch: $json.topMatch, storedRagResults: $json.ragResults, hasStoredRAG: !!$json.topMatch, lastOffer: $json.expectedOffer || 'requisitos', offerContext: $json.expectedOfferContext}) }}",
-          "options": {
-            "timeout": 10000
-          }
-        },
-        "id": "save-rag-session",
-        "name": "Save RAG to Session",
-        "type": "n8n-nodes-base.httpRequest",
-        "typeVersion": 4.2,
-        "position": [
-          1850,
-          200
-        ]
-      },
-      {
-        "parameters": {
-          "jsCode": "// Save Company and Match to Airtable using $http\nconst formatData = $('Format Recommendation').first().json;\nconst parseData = $('Parse & Extract').first().json;\nconst entities = formatData.entities || {};\nconst topMatch = formatData.topMatch;\nconst phoneId = parseData.phoneId;\n\nconst AIRTABLE_API_KEY = 'REDACTED_AIRTABLE_PAT';\nconst AIRTABLE_BASE_ID = 'appzH0U7PdLfJBmKr';\nconst headers = { 'Authorization': `Bearer ${AIRTABLE_API_KEY}`, 'Content-Type': 'application/json' };\n\n// Map problems to Airtable format\nconst problemMapping = {\n  'FINANCIAMIENTO': 'Falta de acceso a financiamiento',\n  'CAPACITACION': 'Capacitación',\n  'DIGITALIZACION': 'Digitalización',\n  'EXPORTACION': 'Exportación',\n  'INNOVACION': 'Innovación'\n};\nconst mappedProblems = (entities.problems || []).map(p => problemMapping[p]).filter(Boolean);\n\n// Map billing to Airtable format\nlet billing = null;\nif (entities.facturacionAnual) {\n  const f = entities.facturacionAnual;\n  if (f < 500000) billing = '0-500k';\n  else if (f < 1000000) billing = '500k-1M';\n  else if (f < 5000000) billing = '1M-5M';\n  else billing = '5M+';\n}\n\nlet companyId = null;\nlet airtableSaved = false;\n\ntry {\n  // 1. Search for existing company by phone\n  const searchResp = await this.helpers.httpRequest({\n    method: 'GET',\n    url: `https://api.airtable.com/v0/${AIRTABLE_BASE_ID}/Companies`,\n    qs: { filterByFormula: `{Phone}='${phoneId}'` },\n    headers\n  });\n  \n  const companyFields = {\n    Nombre: entities.nombre || 'Sin nombre',\n    Rubro: entities.rubro || '',\n    ...(entities.departamento && { Departamento: entities.departamento }),\n    ...(entities.empleados && { Empleados: entities.empleados }),\n    ...(billing && { Billing: billing }),\n    ...(mappedProblems.length > 0 && { 'Identified Problems': mappedProblems })\n  };\n  \n  if (searchResp.records && searchResp.records.length > 0) {\n    // Update existing\n    companyId = searchResp.records[0].id;\n    await this.helpers.httpRequest({\n      method: 'PATCH',\n      url: `https://api.airtable.com/v0/${AIRTABLE_BASE_ID}/Companies/${companyId}`,\n      headers,\n      body: { fields: companyFields }\n    });\n  } else {\n    // Create new\n    companyFields.Phone = phoneId;\n    const createResp = await this.helpers.httpRequest({\n      method: 'POST',\n      url: `https://api.airtable.com/v0/${AIRTABLE_BASE_ID}/Companies`,\n      headers,\n      body: { fields: companyFields }\n    });\n    companyId = createResp.id;\n  }\n  \n  // 2. Create Match record if we have a program match\n  if (topMatch && companyId) {\n    const progResp = await this.helpers.httpRequest({\n      method: 'GET',\n      url: `https://api.airtable.com/v0/${AIRTABLE_BASE_ID}/Programs`,\n      qs: { filterByFormula: `FIND('${topMatch.programa}',{Programa})>0` },\n      headers\n    });\n    \n    if (progResp.records && progResp.records.length > 0) {\n      const programId = progResp.records[0].id;\n      const score = topMatch.score > 1 ? topMatch.score : Math.round(topMatch.score * 100);\n      \n      await this.helpers.httpRequest({\n        method: 'POST',\n        url: `https://api.airtable.com/v0/${AIRTABLE_BASE_ID}/Matches`,\n        headers,\n        body: {\n          fields: {\n            Company: [companyId],\n            Program: [programId],\n            Score: score,\n            Status: 'Nuevo'\n          }\n        }\n      });\n    }\n  }\n  airtableSaved = true;\n} catch (error) {\n  console.error('Airtable error:', error.message);\n}\n\nreturn { ...formatData, airtableSaved, companyId };"
-        },
-        "id": "save-airtable",
-        "name": "Save to Airtable",
-        "type": "n8n-nodes-base.code",
-        "typeVersion": 2,
-        "position": [
-          1950,
-          200
-        ]
-      },
-      {
-        "parameters": {
-          "method": "POST",
-          "url": "https://api.openai.com/v1/chat/completions",
-          "authentication": "predefinedCredentialType",
-          "nodeCredentialType": "openAiApi",
-          "sendBody": true,
-          "specifyBody": "json",
-          "jsonBody": "={\n  \"model\": \"gpt-4o-mini\",\n  \"max_tokens\": 800,\n  \"temperature\": 0.7,\n  \"messages\": [\n    {\"role\": \"system\", \"content\": {{ JSON.stringify($('Format Recommendation').first().json.systemPrompt) }}},\n    {\"role\": \"user\", \"content\": {{ JSON.stringify($('Format Recommendation').first().json.userMessage) }}}\n  ]\n}",
-          "options": {}
-        },
-        "id": "gpt-with-rag",
-        "name": "GPT with RAG",
-        "type": "n8n-nodes-base.httpRequest",
-        "typeVersion": 4.2,
-        "position": [
-          2050,
-          200
-        ],
-        "credentials": {
-          "openAiApi": {
-            "id": "4LUrl7joAxUnhBXU",
-            "name": "OpenAi account 9"
-          }
-        }
-      },
-      {
-        "parameters": {
-          "method": "POST",
-          "url": "https://api.openai.com/v1/chat/completions",
-          "authentication": "predefinedCredentialType",
-          "nodeCredentialType": "openAiApi",
-          "sendBody": true,
-          "specifyBody": "json",
-          "jsonBody": "={\n  \"model\": \"ft:gpt-4o-mini-2024-07-18:personal:ana-personality-v2:CzBSZhx7\",\n  \"max_tokens\": 800,\n  \"temperature\": 0.7,\n  \"messages\": [\n    {\"role\": \"system\", \"content\": {{ JSON.stringify($json.systemPrompt) }}},\n    {\"role\": \"user\", \"content\": {{ JSON.stringify($json.userMessage) }}}\n  ]\n}",
-          "options": {}
-        },
-        "id": "gpt",
-        "name": "GPT",
-        "type": "n8n-nodes-base.httpRequest",
-        "typeVersion": 4.2,
-        "position": [
-          1300,
-          400
-        ],
-        "credentials": {
-          "openAiApi": {
-            "id": "4LUrl7joAxUnhBXU",
-            "name": "OpenAi account 9"
-          }
-        }
-      },
-      {
-        "parameters": {
-          "jsCode": "// Save Company to Airtable (non-RAG branch)\nconst promptData = $('Build Prompt').first().json;\nconst parseData = $('Parse & Extract').first().json;\nconst entities = promptData.entities || {};\nconst phoneId = parseData.phoneId;\nconst gptResponse = $input.first().json;\n\n// Only save if we have some company info\nif (!entities.nombre && !entities.rubro && !entities.departamento) {\n  return { ...gptResponse, airtableSaved: false, reason: 'No company info yet' };\n}\n\nconst AIRTABLE_API_KEY = 'REDACTED_AIRTABLE_PAT';\nconst AIRTABLE_BASE_ID = 'appzH0U7PdLfJBmKr';\nconst headers = { 'Authorization': `Bearer ${AIRTABLE_API_KEY}`, 'Content-Type': 'application/json' };\n\n// Map problems to Airtable format\nconst problemMapping = {\n  'FINANCIAMIENTO': 'Falta de acceso a financiamiento',\n  'CAPACITACION': 'Capacitación',\n  'DIGITALIZACION': 'Digitalización',\n  'EXPORTACION': 'Exportación',\n  'INNOVACION': 'Innovación'\n};\nconst mappedProblems = (entities.problems || []).map(p => problemMapping[p]).filter(Boolean);\n\nlet billing = null;\nif (entities.facturacionAnual) {\n  const f = entities.facturacionAnual;\n  if (f < 500000) billing = '0-500k';\n  else if (f < 1000000) billing = '500k-1M';\n  else if (f < 5000000) billing = '1M-5M';\n  else billing = '5M+';\n}\n\nlet companyId = null;\nlet airtableSaved = false;\n\ntry {\n  const searchResp = await this.helpers.httpRequest({\n    method: 'GET',\n    url: `https://api.airtable.com/v0/${AIRTABLE_BASE_ID}/Companies`,\n    qs: { filterByFormula: `{Phone}='${phoneId}'` },\n    headers\n  });\n  \n  const companyFields = {\n    Nombre: entities.nombre || 'Sin nombre',\n    Rubro: entities.rubro || '',\n    ...(entities.departamento && { Departamento: entities.departamento }),\n    ...(entities.empleados && { Empleados: entities.empleados }),\n    ...(billing && { Billing: billing }),\n    ...(mappedProblems.length > 0 && { 'Identified Problems': mappedProblems })\n  };\n  \n  if (searchResp.records && searchResp.records.length > 0) {\n    companyId = searchResp.records[0].id;\n    await this.helpers.httpRequest({\n      method: 'PATCH',\n      url: `https://api.airtable.com/v0/${AIRTABLE_BASE_ID}/Companies/${companyId}`,\n      headers,\n      body: { fields: companyFields }\n    });\n  } else {\n    companyFields.Phone = phoneId;\n    const createResp = await this.helpers.httpRequest({\n      method: 'POST',\n      url: `https://api.airtable.com/v0/${AIRTABLE_BASE_ID}/Companies`,\n      headers,\n      body: { fields: companyFields }\n    });\n    companyId = createResp.id;\n  }\n  airtableSaved = true;\n  console.log('[Non-RAG] Saved company:', companyId);\n  \n  // If user shows interest and we have a stored match, update match status\n  const intent = parseData.intent;\n  const storedTopMatch = entities.storedTopMatch || promptData.storedTopMatch;\n  const interestIntents = ['confirmation', 'lead_export', 'request_postulacion', 'request_requisitos'];\n  \n  if (storedTopMatch && companyId && interestIntents.includes(intent)) {\n    try {\n      // Find existing match for this company and program\n      const matchSearch = await this.helpers.httpRequest({\n        method: 'GET',\n        url: `https://api.airtable.com/v0/${AIRTABLE_BASE_ID}/Matches`,\n        qs: { filterByFormula: `AND(FIND('${companyId}',ARRAYJOIN({Company}))>0)` },\n        headers\n      });\n      \n      if (matchSearch.records && matchSearch.records.length > 0) {\n        const matchId = matchSearch.records[0].id;\n        const newStatus = intent === 'lead_export' ? 'Lead Enviado' : 'Interesado';\n        \n        await this.helpers.httpRequest({\n          method: 'PATCH',\n          url: `https://api.airtable.com/v0/${AIRTABLE_BASE_ID}/Matches/${matchId}`,\n          headers,\n          body: { fields: { Status: newStatus } }\n        });\n        console.log('[Non-RAG] Updated match status to:', newStatus);\n      }\n    } catch (matchError) {\n      console.error('[Non-RAG] Match update error:', matchError.message);\n    }\n  }\n} catch (error) {\n  console.error('[Non-RAG] Airtable error:', error.message);\n}\n\n// FIX: Pass through intent and phase from Parse & Extract for downstream routing\nreturn { ...gptResponse, airtableSaved, companyId, intent: parseData.intent, phase: parseData.phase, entities: promptData.entities, phoneId: parseData.phoneId };"
-        },
-        "id": "save-company-norag",
-        "name": "Save Company (No RAG)",
-        "type": "n8n-nodes-base.code",
-        "typeVersion": 2,
-        "position": [
-          1450,
-          400
-        ]
-      },
-      {
-        "parameters": {
-          "jsCode": "// Merge Responses with robust validation\nconst gptResponse = $input.first().json;\n\n// FIX: Explicit validation - don't rely on optional chaining alone\nlet responseText = 'Lo siento, hubo un error. ¿Podés intentar de nuevo?';\nif (gptResponse &&\n    gptResponse.choices &&\n    Array.isArray(gptResponse.choices) &&\n    gptResponse.choices.length > 0 &&\n    gptResponse.choices[0] &&\n    gptResponse.choices[0].message &&\n    gptResponse.choices[0].message.content &&\n    typeof gptResponse.choices[0].message.content === 'string' &&\n    gptResponse.choices[0].message.content.trim() !== '') {\n  responseText = gptResponse.choices[0].message.content;\n} else {\n  console.error('[Merge] GPT response validation failed:', JSON.stringify(gptResponse).substring(0, 200));\n}\n\nlet promptData;\nlet fromRAGBranch = false;\ntry {\n  promptData = $('Format Recommendation').first().json;\n  fromRAGBranch = true;\n} catch (e) {\n  promptData = $('Build Prompt').first().json;\n}\n\n// Use fresh RAG match if available, otherwise use cached from session\nconst topMatch = promptData.topMatch || promptData.storedTopMatch || promptData.entities?.storedTopMatch || null;\n\n// === SMART OFFER DETECTION: Scan Ana's actual response ===\n// This OVERRIDES pre-computed expectedOffer when Ana's response contains a specific offer\nfunction detectOfferFromResponse(anaResponse) {\n  const patterns = [\n    // Lead export patterns - highest priority\n    { regex: /env[ií]e tus datos para que te contacten/i, type: 'lead_export' },\n    { regex: /¿quer[ée]s que.*env[ií]e tus datos/i, type: 'lead_export' },\n    { regex: /que te contacten desde/i, type: 'lead_export' },\n    // PDF/informe patterns\n    { regex: /¿te preparo un informe completo/i, type: 'pdf' },\n    { regex: /¿te preparo un PDF/i, type: 'pdf' },\n    // Explanation patterns\n    { regex: /¿quer[ée]s que te (indique|explique|cuente).*?(.+?)\\?/i, type: 'explanation', topicGroup: 2 },\n    { regex: /¿te (ayudo a|guío para) (encontrar|buscar).*?(.+?)\\?/i, type: 'help_finding', topicGroup: 3 },\n    { regex: /IPE|Institución Patrocinadora/i, type: 'explanation', topic: 'IPE' },\n  ];\n\n  for (const p of patterns) {\n    const match = anaResponse.match(p.regex);\n    if (match) {\n      return {\n        type: p.type,\n        topic: p.topic || (p.topicGroup ? match[p.topicGroup]?.trim() : null)\n      };\n    }\n  }\n  return null;\n}\n\nconst smartDetection = detectOfferFromResponse(responseText);\n\n// Use smart detection if found, otherwise fall back to pre-computed expectedOffer\nlet detectedOffer = smartDetection?.type || promptData.expectedOffer || promptData.lastOffer || null;\nlet detectedOfferContext = smartDetection?.topic || promptData.expectedOfferContext || promptData.offerContext || null;\n\nconsole.log('[Merge] Smart detection:', smartDetection);\nconsole.log('[Merge] Final detectedOffer:', detectedOffer, 'Context:', detectedOfferContext);\n\n// FIX: Get intent from input data (which was passed through from Parse & Extract)\nconst inputData = $input.first().json;\nconst intent = inputData.intent || promptData.intent;\nconst phase = inputData.phase || promptData.phase;\nconst entities = inputData.entities || promptData.entities;\nconst phoneId = inputData.phoneId || promptData.phoneId || $('Parse & Extract').first().json.phoneId;\n\nconsole.log('[Merge] Intent:', intent, 'Phase:', phase, 'PhoneId:', phoneId);\n\nreturn {\n  responseText,\n  entities,\n  phase,\n  intent,\n  hasRAGMatch: !!topMatch,\n  topMatch,\n  usedCachedRAG: !fromRAGBranch && !!topMatch,\n  detectedOffer,\n  detectedOfferContext,\n  phoneId\n};"
-        },
-        "id": "merge-responses",
-        "name": "Merge Responses",
-        "type": "n8n-nodes-base.code",
-        "typeVersion": 2,
-        "position": [
-          2100,
-          300
-        ]
-      },
-      {
-        "parameters": {
-          "conditions": {
-            "options": {
-              "caseSensitive": true,
-              "leftValue": "",
-              "typeValidation": "strict"
-            },
-            "conditions": [
-              {
-                "id": "pdf-request",
-                "leftValue": "={{ $json.intent }}",
-                "rightValue": "pdf_request",
-                "operator": {
-                  "type": "string",
-                  "operation": "equals"
-                }
-              }
-            ],
-            "combinator": "and"
-          },
-          "options": {}
-        },
-        "id": "if-pdf",
-        "name": "PDF Request?",
-        "type": "n8n-nodes-base.if",
-        "typeVersion": 2,
-        "position": [
-          2300,
-          300
-        ]
-      },
-      {
-        "parameters": {
-          "jsCode": "// Prepare data for PDF generation\nconst mergeData = $('Merge Responses').first().json;\nconst entities = mergeData.entities || {};\n\n// PRIORITY: Use stored RAG results from session if available\nconst storedTopMatch = entities.storedTopMatch;\nconst topMatch = mergeData.topMatch || storedTopMatch;\n\nconsole.log('[PDF] Using topMatch:', topMatch ? topMatch.programa : 'none');\nconsole.log('[PDF] topMatch keys:', topMatch ? Object.keys(topMatch) : 'none');\nconsole.log('[PDF] topMatch.requisitos:', topMatch?.requisitos);\nconsole.log('[PDF] topMatch.contacto:', topMatch?.contacto);\n\n// Helper: ensure array, use fallback only if empty/missing\nconst ensureArray = (val, fallback) => {\n  if (Array.isArray(val) && val.length > 0) return val;\n  return fallback;\n};\n\n// Build matches array for PDF with ALL rich fields\nconst matches = [];\nif (topMatch) {\n  const requisitos = ensureArray(topMatch.requisitos, []);\n  const contacto = topMatch.contacto && topMatch.contacto.trim() ? topMatch.contacto : 'ande.org.uy';\n  \n  matches.push({\n    programa: topMatch.programa || topMatch.name || 'Programa de Apoyo',\n    institution: topMatch.institucion || topMatch.institution || 'ANDE',\n    score: topMatch.score > 1 ? Math.round(topMatch.score) : Math.round((topMatch.score || 0.85) * 100),\n    matchScore: topMatch.score > 1 ? Math.round(topMatch.score) : Math.round((topMatch.score || 0.85) * 100),\n    problemMatchCount: entities.problems?.length || 1,\n    objetivos: topMatch.objetivos || topMatch.objetivo || 'Apoyar el desarrollo de PyMEs',\n    beneficios: ensureArray(topMatch.beneficios, ['Financiamiento', 'Asesoramiento']),\n    requisitos: requisitos,\n    condiciones: ensureArray(topMatch.condiciones || topMatch.condicionesPostulante, []),\n    formaPostularse: topMatch.formaPostularse || '',\n    duracion: topMatch.duracion || '',\n    contacto: contacto\n  });\n  console.log('[PDF] Final requisitos:', matches[0].requisitos?.length);\n  console.log('[PDF] Final contacto:', matches[0].contacto);\n  console.log('[PDF] Final condiciones:', matches[0].condiciones?.length);\n} else {\n  console.log('[PDF] No RAG match found, using fallback');\n  const defaultPrograms = {\n    'FINANCIAMIENTO': { programa: 'Fondo de Desarrollo PyME', institution: 'ANDE', objetivos: 'Financiamiento para capital de trabajo', beneficios: ['Tasas preferenciales', 'Plazos flexibles'], requisitos: ['Ser PyME registrada'] },\n    'CAPACITACION': { programa: 'Capacitación Laboral', institution: 'INEFOP', objetivos: 'Formación de recursos humanos', beneficios: ['Cursos gratuitos', 'Certificación'], requisitos: ['Empresa formal'] },\n    'DIGITALIZACION': { programa: 'Transformación Digital PyME', institution: 'ANDE', objetivos: 'Digitalización de procesos', beneficios: ['Asesoramiento tecnológico'], requisitos: ['PyME uruguaya'] },\n    'INNOVACION': { programa: 'Fondo de Innovación', institution: 'ANII', objetivos: 'Impulsar innovación', beneficios: ['Financiamiento no reembolsable'], requisitos: ['Proyecto innovador'] }\n  };\n  const mainProblem = (entities.problems || [])[0] || 'FINANCIAMIENTO';\n  const defaultProg = defaultPrograms[mainProblem] || defaultPrograms['FINANCIAMIENTO'];\n  matches.push({\n    ...defaultProg,\n    score: 75,\n    matchScore: 75,\n    problemMatchCount: entities.problems?.length || 1,\n    condiciones: [],\n    formaPostularse: '',\n    duracion: '',\n    contacto: defaultProg.institution === 'ANDE' ? 'ande.org.uy' : (defaultProg.institution === 'INEFOP' ? 'inefop.gub.uy' : 'anii.org.uy')\n  });\n}\n\nconst company = {\n  Nombre: entities.nombre || 'PyME',\n  Rubro: entities.rubro,\n  Departamento: entities.departamento,\n  Empleados: entities.empleados,\n  'Identified Problems': entities.problems || []\n};\n\nreturn {\n  matches,\n  company,\n  companyName: entities.nombre || 'PyME',\n  usedStoredRAG: !!storedTopMatch && !mergeData.topMatch\n};"
-        },
-        "id": "prepare-pdf-data",
-        "name": "Prepare PDF Data",
-        "type": "n8n-nodes-base.code",
-        "typeVersion": 2,
-        "position": [
-          2400,
-          200
-        ]
-      },
-      {
-        "parameters": {
-          "workflowId": "No1fyY0mdA3kFgr2",
-          "options": {}
-        },
-        "id": "call-pdf",
-        "name": "Generate PDF",
-        "type": "n8n-nodes-base.executeWorkflow",
-        "typeVersion": 1,
-        "position": [
-          2600,
-          200
-        ]
-      },
-      {
-        "parameters": {
-          "jsCode": "const pdfResult = $input.first().json;\nconst pdfData = $('Prepare PDF Data').first().json;\nconst mergeData = $('Merge Responses').first().json;\nconst parseData = $('Parse & Extract').first().json;\nconst entities = mergeData.entities || {};\nconst phoneId = parseData.phoneId;\n\nlet responseText = '';\nlet institution = 'ANDE';\n\nif (pdfResult.success) {\n  const program = pdfData.matches?.[0] || {};\n  const companyName = entities.nombre || 'tu empresa';\n  institution = program.institution || 'ANDE';\n  \n  responseText = `📊 *INFORME DE PROGRAMAS PARA ${companyName.toUpperCase()}*\\n\\n`;\n  responseText += `🎯 *Programa Recomendado:*\\n`;\n  responseText += `${program.programa || 'Programa de Apoyo'} (${institution})\\n\\n`;\n  responseText += `📈 *Match:* ${program.score || 75}%\\n\\n`;\n  \n  // Beneficios\n  responseText += `✅ *Beneficios:*\\n`;\n  (program.beneficios || []).forEach(b => { responseText += `• ${b}\\n`; });\n  \n  // Duración si existe\n  if (program.duracion) {\n    responseText += `\\n⏱️ *Duración:* ${program.duracion}\\n`;\n  }\n  \n  // Condiciones del postulante\n  if (program.condiciones && program.condiciones.length > 0) {\n    responseText += `\\n📋 *Condiciones:*\\n`;\n    program.condiciones.slice(0, 4).forEach(c => { responseText += `• ${c}\\n`; });\n    if (program.condiciones.length > 4) responseText += `• (y ${program.condiciones.length - 4} más)\\n`;\n  }\n  \n  // Requisitos\n  if (program.requisitos && program.requisitos.length > 0) {\n    responseText += `\\n📝 *Requisitos:*\\n`;\n    program.requisitos.forEach(r => { responseText += `• ${r}\\n`; });\n  }\n  \n  // Cómo postularse\n  if (program.formaPostularse && program.formaPostularse !== 'Consultar institución') {\n    responseText += `\\n📌 *Cómo postularse:*\\n${program.formaPostularse}\\n`;\n  }\n  \n  responseText += `\\n📞 *Contacto:* ${program.contacto || 'ande.org.uy'}\\n\\n`;\n  responseText += `¿Querés que envíe tus datos a ${institution} para que te contacten?`;\n  \n  // === FIX #6: UPDATE SESSION WITH lastOffer='lead' AFTER PDF ===\n  // So next confirmation triggers lead_export, not pdf_request again\n  try {\n    await this.helpers.httpRequest({\n      method: 'POST',\n      url: `http://session-api:3001/session/${phoneId}`,\n      headers: { 'Content-Type': 'application/json' },\n      body: { ...entities, lastOffer: 'lead', offerContext: institution, pdfSent: true }\n    });\n    console.log('[PDF] Updated session: lastOffer=lead for next confirmation');\n  } catch (e) {\n    console.error('[PDF] Session update failed:', e.message);\n  }\n} else {\n  responseText = mergeData.responseText + '\\n\\nHubo un problema generando el informe. ¿Querés que lo intente de nuevo?';\n}\n\nreturn { responseText };"
-        },
-        "id": "format-pdf-response",
-        "name": "Format PDF Response",
-        "type": "n8n-nodes-base.code",
-        "typeVersion": 2,
-        "position": [
-          2800,
-          200
-        ]
-      },
-      {
-        "parameters": {
-          "conditions": {
-            "options": {
-              "caseSensitive": true,
-              "leftValue": "",
-              "typeValidation": "strict"
-            },
-            "conditions": [
-              {
-                "id": "lead-request",
-                "leftValue": "={{ $json.intent }}",
-                "rightValue": "lead_export",
-                "operator": {
-                  "type": "string",
-                  "operation": "equals"
-                }
-              }
-            ],
-            "combinator": "and"
-          },
-          "options": {}
-        },
-        "id": "if-lead",
-        "name": "Lead Export?",
-        "type": "n8n-nodes-base.if",
-        "typeVersion": 2,
-        "position": [
-          2500,
-          400
-        ]
-      },
-      {
-        "parameters": {
-          "jsCode": "// Prepare data for lead export\nconst mergeData = $('Merge Responses').first().json;\nconst entities = mergeData.entities || {};\nconst parseData = $('Parse & Extract').first().json;\n\n// PRIORITY: Use stored RAG results from session if available\nconst storedTopMatch = entities.storedTopMatch;\nconst topMatch = mergeData.topMatch || storedTopMatch;\n\nconsole.log('[LEAD] Using topMatch:', topMatch ? topMatch.programa : 'none');\nconsole.log('[LEAD] From stored session:', !!storedTopMatch);\n\n// Determine target institution from match\nconst institution = topMatch?.institucion || 'ANDE';\n\nreturn {\n  whatsappNumber: parseData.from || '',\n  companyName: entities.nombre || 'PyME',\n  razonSocial: entities.razonSocial || null,\n  rut: entities.rut || null,\n  departamento: entities.departamento || null,\n  rubro: entities.rubro || null,\n  empleados: entities.empleados || null,\n  identifiedProblems: entities.problems || [],\n  matchedPrograms: topMatch ? [topMatch.programa || topMatch.name] : [],\n  programScores: topMatch ? [Math.round((topMatch.score || 0.85) * 100)] : [],\n  targetInstitutions: [institution],\n  consentGiven: true,\n  consentMessage: 'Usuario solicitó contacto con institución vía WhatsApp',\n  usedStoredRAG: !!storedTopMatch && !mergeData.topMatch\n};"
-        },
-        "id": "prepare-lead-data",
-        "name": "Prepare Lead Data",
-        "type": "n8n-nodes-base.code",
-        "typeVersion": 2,
-        "position": [
-          2600,
-          400
-        ]
-      },
-      {
-        "parameters": {
-          "jsCode": "// Process lead inline (no sub-workflow needed)\nconst input = $input.first().json;\n\n// Validate required fields\nconst required = ['whatsappNumber', 'companyName'];\nconst missing = required.filter(f => !input[f]);\n\nif (missing.length > 0) {\n  return { success: false, error: 'Missing: ' + missing.join(', ') };\n}\n\nif (!input.consentGiven) {\n  return { success: false, error: 'Consent not provided' };\n}\n\n// Determine Centro PyME\nconst centroPymeMap = {\n  'Montevideo': 'Centro PYME Montevideo - Av. 18 de Julio 1360',\n  'Canelones': 'Centro PYME Canelones - Av. Artigas 1234',\n  'Maldonado': 'Centro PYME Maldonado - Calle 20 esquina 25',\n  'Salto': 'Centro PYME Salto - Calle Uruguay 675'\n};\nconst centroPyme = centroPymeMap[input.departamento] || 'Centro PYME Montevideo';\n\n// Generate lead ID\nconst leadId = 'LEAD-' + Date.now() + '-' + Math.random().toString(36).substring(7).toUpperCase();\nconst institution = (input.targetInstitutions || ['ANDE'])[0];\n\n// Log lead\nconsole.log('[LEAD] ' + leadId + ': ' + input.companyName + ' -> ' + institution);\n\nreturn {\n  success: true,\n  leadId,\n  institution,\n  centroPymeAsignado: centroPyme,\n  companyName: input.companyName,\n  matchedPrograms: input.matchedPrograms || [],\n  sentAt: new Date().toISOString()\n};"
-        },
-        "id": "call-lead",
-        "name": "Process Lead",
-        "type": "n8n-nodes-base.code",
-        "typeVersion": 2,
-        "position": [
-          2800,
-          400
-        ]
-      },
-      {
-        "parameters": {
-          "jsCode": "const leadResult = $input.first().json;\nconst mergeData = $('Merge Responses').first().json;\n\nlet responseText = '';\n\nif (leadResult.success) {\n  const institution = leadResult.institution || 'ANDE';\n  const leadId = leadResult.leadId || '';\n  responseText = `✅ ¡Listo! Envié tu información a ${institution}.\\n\\n` +\n    `📋 Tu número de referencia es: ${leadId}\\n\\n` +\n    `Un asesor te va a contactar pronto para ayudarte con la postulación al programa.\\n\\n` +\n    `¿Hay algo más en lo que te pueda ayudar?`;\n} else {\n  responseText = mergeData.responseText + '\\n\\nHubo un problema enviando tus datos. ¿Querés que lo intente de nuevo?';\n}\n\nreturn { responseText };"
-        },
-        "id": "format-lead-response",
-        "name": "Format Lead Response",
-        "type": "n8n-nodes-base.code",
-        "typeVersion": 2,
-        "position": [
-          3000,
-          400
-        ]
-      },
-      {
-        "parameters": {
-          "jsCode": "// Passthrough with validation, session update, and conversation logging\nconst mergeData = $('Merge Responses').first().json;\nconst parseData = $('Parse & Extract').first().json;\nlet responseText = 'Lo siento, no pude procesar tu mensaje. ¿Podés intentar de nuevo?';\nif (mergeData && mergeData.responseText && mergeData.responseText.trim() !== '') {\n  responseText = mergeData.responseText;\n} else {\n  console.error('[Passthrough] Empty response detected from Merge Responses');\n}\n\n// === FIX #2: SAVE DETECTED OFFER TO SESSION ===\nconst detectedOffer = mergeData.detectedOffer;\nconst detectedOfferContext = mergeData.detectedOfferContext;\nconst phoneId = mergeData.phoneId || parseData.phoneId;\n\nif (phoneId && detectedOffer) {\n  try {\n    await this.helpers.httpRequest({\n      method: 'POST',\n      url: `http://session-api:3001/session/${phoneId}`,\n      headers: { 'Content-Type': 'application/json' },\n      body: { lastOffer: detectedOffer, offerContext: detectedOfferContext }\n    });\n    console.log('[Passthrough] Updated session: lastOffer=' + detectedOffer);\n  } catch (e) {\n    console.error('[Passthrough] Session update failed:', e.message);\n  }\n}\n\n// === LOG CONVERSATION TO AIRTABLE ===\nconst AIRTABLE_API_KEY = 'REDACTED_AIRTABLE_PAT';\nconst AIRTABLE_BASE_ID = 'appzH0U7PdLfJBmKr';\ntry {\n  await this.helpers.httpRequest({\n    method: 'POST',\n    url: `https://api.airtable.com/v0/${AIRTABLE_BASE_ID}/Conversations`,\n    headers: { \n      'Authorization': `Bearer ${AIRTABLE_API_KEY}`,\n      'Content-Type': 'application/json'\n    },\n    body: {\n      records: [{\n        fields: {\n          Phone: phoneId || '',\n          Messages: 'User: ' + (parseData.body || '') + ' | Ana: ' + responseText.substring(0, 4500),\n          Intent: mergeData.intent || parseData.intent || ''\n        }\n      }]\n    }\n  });\n  console.log('[Passthrough] Logged conversation to Airtable');\n} catch (e) {\n  console.error('[Passthrough] Airtable logging failed:', e.message);\n}\n\nreturn { responseText };"
-        },
-        "id": "passthrough",
-        "name": "Passthrough",
-        "type": "n8n-nodes-base.code",
-        "typeVersion": 2,
-        "position": [
-          2700,
-          500
-        ]
-      },
-      {
-        "parameters": {
-          "respondWith": "text",
-          "responseBody": "=<?xml version=\"1.0\" encoding=\"UTF-8\"?><Response><Message>{{ $json.responseText }}</Message></Response>",
-          "options": {
-            "responseHeaders": {
-              "entries": [
-                {
-                  "name": "Content-Type",
-                  "value": "application/xml"
-                }
-              ]
-            }
-          }
-        },
-        "id": "respond",
-        "name": "Respond",
-        "type": "n8n-nodes-base.respondToWebhook",
-        "typeVersion": 1.1,
-        "position": [
-          3100,
-          300
-        ]
-      }
-    ],
-    "connections": {
-      "Webhook": {
-        "main": [
-          [
-            {
-              "node": "Extract Phone ID",
-              "type": "main",
-              "index": 0
-            }
-          ]
-        ]
-      },
-      "Extract Phone ID": {
-        "main": [
-          [
-            {
-              "node": "Load Session",
-              "type": "main",
-              "index": 0
-            }
-          ]
-        ]
-      },
-      "Load Session": {
-        "main": [
-          [
-            {
-              "node": "Parse & Extract",
-              "type": "main",
-              "index": 0
-            }
-          ]
-        ]
-      },
-      "Parse & Extract": {
-        "main": [
-          [
-            {
-              "node": "Save Session",
-              "type": "main",
-              "index": 0
-            }
-          ]
-        ]
-      },
-      "Save Session": {
-        "main": [
-          [
-            {
-              "node": "Build Prompt",
-              "type": "main",
-              "index": 0
-            }
-          ]
-        ]
-      },
-      "Build Prompt": {
-        "main": [
-          [
-            {
-              "node": "Ready for RAG?",
-              "type": "main",
-              "index": 0
-            }
-          ]
-        ]
-      },
-      "Ready for RAG?": {
-        "main": [
-          [
-            {
-              "node": "Prepare RAG Input",
-              "type": "main",
-              "index": 0
-            }
-          ],
-          [
-            {
-              "node": "GPT",
-              "type": "main",
-              "index": 0
-            }
-          ]
-        ]
-      },
-      "Prepare RAG Input": {
-        "main": [
-          [
-            {
-              "node": "Call RAG Match",
-              "type": "main",
-              "index": 0
-            }
-          ]
-        ]
-      },
-      "Call RAG Match": {
-        "main": [
-          [
-            {
-              "node": "Format Recommendation",
-              "type": "main",
-              "index": 0
-            }
-          ]
-        ]
-      },
-      "Format Recommendation": {
-        "main": [
-          [
-            {
-              "node": "Save RAG to Session",
-              "type": "main",
-              "index": 0
-            }
-          ]
-        ]
-      },
-      "Save RAG to Session": {
-        "main": [
-          [
-            {
-              "node": "Save to Airtable",
-              "type": "main",
-              "index": 0
-            }
-          ]
-        ]
-      },
-      "Save to Airtable": {
-        "main": [
-          [
-            {
-              "node": "GPT with RAG",
-              "type": "main",
-              "index": 0
-            }
-          ]
-        ]
-      },
-      "GPT with RAG": {
-        "main": [
-          [
-            {
-              "node": "Merge Responses",
-              "type": "main",
-              "index": 0
-            }
-          ]
-        ]
-      },
-      "GPT": {
-        "main": [
-          [
-            {
-              "node": "Save Company (No RAG)",
-              "type": "main",
-              "index": 0
-            }
-          ]
-        ]
-      },
-      "Save Company (No RAG)": {
-        "main": [
-          [
-            {
-              "node": "Merge Responses",
-              "type": "main",
-              "index": 0
-            }
-          ]
-        ]
-      },
-      "Merge Responses": {
-        "main": [
-          [
-            {
-              "node": "PDF Request?",
-              "type": "main",
-              "index": 0
-            }
-          ]
-        ]
-      },
-      "PDF Request?": {
-        "main": [
-          [
-            {
-              "node": "Prepare PDF Data",
-              "type": "main",
-              "index": 0
-            }
-          ],
-          [
-            {
-              "node": "Lead Export?",
-              "type": "main",
-              "index": 0
-            }
-          ]
-        ]
-      },
-      "Prepare PDF Data": {
-        "main": [
-          [
-            {
-              "node": "Generate PDF",
-              "type": "main",
-              "index": 0
-            }
-          ]
-        ]
-      },
-      "Generate PDF": {
-        "main": [
-          [
-            {
-              "node": "Format PDF Response",
-              "type": "main",
-              "index": 0
-            }
-          ]
-        ]
-      },
-      "Format PDF Response": {
-        "main": [
-          [
-            {
-              "node": "Respond",
-              "type": "main",
-              "index": 0
-            }
-          ]
-        ]
-      },
-      "Lead Export?": {
-        "main": [
-          [
-            {
-              "node": "Prepare Lead Data",
-              "type": "main",
-              "index": 0
-            }
-          ],
-          [
-            {
-              "node": "Passthrough",
-              "type": "main",
-              "index": 0
-            }
-          ]
-        ]
-      },
-      "Prepare Lead Data": {
-        "main": [
-          [
-            {
-              "node": "Process Lead",
-              "type": "main",
-              "index": 0
-            }
-          ]
-        ]
-      },
-      "Process Lead": {
-        "main": [
-          [
-            {
-              "node": "Format Lead Response",
-              "type": "main",
-              "index": 0
-            }
-          ]
-        ]
-      },
-      "Format Lead Response": {
-        "main": [
-          [
-            {
-              "node": "Respond",
-              "type": "main",
-              "index": 0
-            }
-          ]
-        ]
-      },
-      "Passthrough": {
-        "main": [
-          [
-            {
-              "node": "Respond",
-              "type": "main",
-              "index": 0
-            }
-          ]
-        ]
-      }
+      "typeVersion": 2
     },
-    "settings": {
-      "executionOrder": "v1"
+    {
+      "id": "extract-phone",
+      "name": "Extract Phone ID",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        350,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Extract phone ID from webhook body\nconst body = $input.first().json.body;\nconst from = body.From || '';\nconst phoneId = from.replace(/[^0-9]/g, '').slice(-10);\n\nreturn { phoneId, body, from };"
+      },
+      "typeVersion": 2
     },
-    "staticData": null,
-    "meta": null,
-    "pinData": null,
-    "versionId": "2dec2750-af94-444e-ad00-3b9edb8b6cee",
-    "activeVersionId": "2dec2750-af94-444e-ad00-3b9edb8b6cee",
-    "versionCounter": 19,
-    "triggerCount": 1,
-    "tags": [],
-    "shared": [
-      {
-        "updatedAt": "2026-01-26T19:28:21.216Z",
-        "createdAt": "2026-01-26T19:28:21.216Z",
-        "role": "workflow:owner",
-        "workflowId": "s2QUXHxxzWCdUh6h",
-        "projectId": "9zWwBgBGaLN4AOlQ",
-        "project": {
-          "updatedAt": "2026-01-17T19:37:37.052Z",
-          "createdAt": "2026-01-16T18:04:36.231Z",
-          "id": "9zWwBgBGaLN4AOlQ",
-          "name": "Oscar Muñoz <osmunogue@gmail.com>",
-          "type": "personal",
-          "icon": null,
-          "description": null,
-          "creatorId": "de6b763f-aa69-4b5a-8b04-049f7b35613c"
+    {
+      "id": "load-session",
+      "name": "Load Session",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        500,
+        300
+      ],
+      "parameters": {
+        "url": "=http://session-api:3001/session/{{ $json.phoneId }}",
+        "method": "GET",
+        "options": {
+          "timeout": 10000
         }
-      }
-    ]
+      },
+      "typeVersion": 4.2
+    },
+    {
+      "id": "parse",
+      "name": "Parse & Extract",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        650,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Parse & Extract - VERSION 4: LLM-Powered Entity Extraction\n// Replaces 500+ lines of regex with semantic understanding\n\nconst extractData = $('Extract Phone ID').first().json;\nconst body = extractData.body;\nconst from = extractData.from;\nconst phoneId = extractData.phoneId;\nconst userMessage = body.Body || '';\n\n// === LOAD EXISTING STATE from session API ===\nlet savedState = { phase: 'greeting' };\ntry {\n  const sessionResponse = $input.first().json;\n  if (sessionResponse && typeof sessionResponse === 'object' && !sessionResponse.error) {\n    savedState = sessionResponse;\n  }\n} catch (e) {\n  savedState = { phase: 'greeting' };\n}\n\n// === CHECK FOR CACHED RAG RESULTS ===\nconst hasStoredRAG = savedState.hasStoredRAG || !!savedState.storedTopMatch;\nconst storedTopMatch = savedState.storedTopMatch || null;\n\n// === LOOP DETECTION STATE ===\nconst phaseHistory = savedState.phaseHistory || [];\nconst lastOffer = savedState.lastOffer || null;\nconst offerContext = savedState.offerContext || null;\n\n// === LLM EXTRACTION PROMPT ===\n// Build context-aware prompt that includes lastOffer for confirmation detection\nlet contextInfo = '';\nif (lastOffer) {\n  const offerDescriptions = {\n    'pdf': 'Ana acaba de ofrecer enviar un informe completo con información del programa',\n    'pdf_email': 'Ana acaba de ofrecer enviar un informe completo por email',\n    'lead': 'Ana acaba de ofrecer enviar los datos del usuario a la institución para que lo contacten',\n    'lead_export': 'Ana acaba de ofrecer enviar los datos del usuario para que lo contacten',\n    'requisitos': 'Ana acaba de ofrecer explicar los requisitos del programa',\n    'beneficios': 'Ana acaba de ofrecer explicar los beneficios del programa',\n    'condiciones': 'Ana acaba de ofrecer explicar las condiciones del programa',\n    'postulacion': 'Ana acaba de ofrecer explicar cómo postularse',\n    'program': 'Ana acaba de presentar un programa de apoyo',\n    'program_info': 'Ana acaba de dar información sobre un programa',\n    'explanation': 'Ana ofreció explicar algo específico (consultar offerContext para el tema)',\n    'help_finding': 'Ana ofreció ayudar a encontrar o buscar algo (consultar offerContext para qué)'\n  };\n  contextInfo = `\\n\\nCONTEXTO: ${offerDescriptions[lastOffer] || 'Ana acaba de ofrecer algo al usuario'}.\\nSi el usuario responde afirmativamente (si, dale, ok, claro, quiero, etc), detectá intent=confirmation y isConfirmation=true.`;\n}\n\nconst extractionPrompt = `Sos un extractor de entidades para Ana, asistente de PyMEs uruguayas.\nAnalizá el mensaje y extraé información en JSON.${contextInfo}\n\n🏢 NOMBRE DE EMPRESA (CRÍTICO - LEER CON ATENCIÓN):\n- \"soy de X\" o \"somos de X\" o \"mi empresa es X\" → nombre: \"X\" (X es el NOMBRE de la empresa)\n- AUNQUE el nombre suene a \"PyME\" (PYM, pyme, PyMe, etc.), extraelo como nombre\n- \"soy de PYM\" o \"soy de PYME\" → nombre: \"PYM\" o \"PYME\" ✅ (es el nombre de la empresa)\n- \"somos una pyme\" o \"soy una PyME\" → nombre: null ❌ (está describiendo el tamaño, no el nombre)\n- REGLA: Si viene después de \"soy de\" o \"somos de\" o \"mi empresa es\", es el NOMBRE de la empresa\n- Ejemplos:\n  - \"soy de PYM y hacemos chorizos\" → nombre: \"PYM\" ✅\n  - \"mi empresa se llama PYM\" → nombre: \"PYM\" ✅\n  - \"somos una pyme de alimentos\" → nombre: null ❌\n\nRUBROS: tecnología, energía, alimentos, comercio, servicios, agro, construcción, transporte, salud, educación, turismo, industria, otro\n\n🎯 INFERENCIA AUTOMÁTICA DE RUBRO (MUY IMPORTANTE):\nInferí el rubro automáticamente del tipo de negocio mencionado:\n- carnicería, panadería, verdulería, almacén, restaurante, bar, café, heladería, pizzería, rotisería, pastelería, food truck → alimentos\n- tienda, boutique, local de ropa, zapatería → comercio\n- granja, campo, agricultura, ganadería, tambo → agro\n- fábrica, industria, manufactura → industria\n- software, tecnología, desarrollo, IT, sistemas → tecnología\n- consultora, asesoría, estudio contable, abogados → servicios\n\nDEPARTAMENTOS: Montevideo, Canelones, Maldonado, Salto, Colonia, Paysandú, Rivera, Tacuarembó, Rocha, Florida, Durazno, Artigas, Cerro Largo, Flores, Lavalleja, Río Negro, San José, Soriano, Treinta y Tres\n\n⚠️ IMPORTANTE sobre DEPARTAMENTO:\n- departamento = ubicación ACTUAL de la empresa (donde ESTÁ)\n- NO extraer departamento de frases de expansión/ventas\n- \"Somos de Salto\" → departamento: \"Salto\" ✅\n- \"Queremos vender EN Montevideo\" → departamento: null ❌ (esto es destino, no ubicación)\n- REGLA: \"vender en/expandir a/llegar a/abrir en\" + lugar → NO extraer como departamento\n\n📊 empleados (NÚMERO ENTERO):\n- \"5 empleados\", \"somos 5\" → empleados: 5\n- \"tenemos 10 personas\" → empleados: 10\n\n📅 antiguedad (NÚMERO ENTERO = años de operación):\n- \"2 años de antigüedad\", \"hace 3 años\", \"2 anios\" → antiguedad: 2 o 3\n- \"Tenemos 4 años\" → antiguedad: 4\n\n💰 facturacionAnual (NÚMERO = pesos uruguayos ANUALES):\n⚠️ CRÍTICO: Si el usuario da facturación MENSUAL, SIEMPRE multiplicá por 12 para obtener el valor anual.\n- \"100000 mensuales\" → facturacionAnual: 1200000 (100000 × 12)\n- \"300 mil al mes\" → facturacionAnual: 3600000 (300000 × 12)\n- \"facturamos 2 millones al año\" → facturacionAnual: 2000000\n\n🎯 PROBLEMATICA (MUY IMPORTANTE - CAMPO PRIORITARIO):\nCapturá el problema/necesidad/desafío del usuario EN SUS PROPIAS PALABRAS.\nEste campo es el MÁS importante para encontrar el programa correcto.\n\nEjemplos:\n- \"Queremos vender en Montevideo pero no sabemos cómo\" → problematica: \"vender en Montevideo, no saben cómo\"\n- \"Necesitamos financiamiento para comprar maquinaria\" → problematica: \"financiamiento para comprar maquinaria\"\n- \"Queremos capacitar al personal\" → problematica: \"capacitar al personal\"\n- \"No tenemos presencia digital\" → problematica: \"no tienen presencia digital\"\n- \"Problemas con las habilitaciones\" → problematica: \"problemas con habilitaciones\"\n- \"Queremos exportar pero no sabemos por dónde empezar\" → problematica: \"exportar, no saben por dónde empezar\"\n\n⚠️ REGLA: Si el usuario menciona CUALQUIER desafío, meta, problema o necesidad, SIEMPRE extraelo en problematica.\n\nNEEDS (OPCIONAL - para filtrado estructurado):\nSolo usá estos si aplican claramente: FINANCIAMIENTO, CAPACITACION, DIGITALIZACION, EXPORTACION, CERTIFICACION, INNOVACION, EXPANSION, HABILITACION\n\nDETECCIÓN DE INTENTS ESPECÍFICOS:\\n- request_program_info: Usuario quiere TODA la info del programa (\\\"contame del programa\\\", \\\"quiero saber más del programa\\\", \\\"qué información tienen\\\", \\\"cuéntame sobre el programa\\\")\\n- request_requisitos: Solo pregunta por requisitos\\n- request_beneficios: Solo pregunta por beneficios\\n- request_condiciones: Solo pregunta por condiciones\\n- request_postulacion: Pregunta cómo postularse\\n\\nINTENTS: greeting, company_info, problem_statement, pdf_request, lead_export, request_program_info, request_requisitos, request_beneficios, request_condiciones, request_postulacion, request_contacto, confirmation, decline, question, conversation\n\nRespondé SOLO JSON válido:\n{\"entities\":{\"nombre\":null,\"rubro\":null,\"departamento\":null,\"empleados\":null,\"facturacionAnual\":null,\"antiguedad\":null,\"email\":null,\"problematica\":null,\"needs\":[]},\"intent\":\"conversation\",\"isConfirmation\":false,\"isDecline\":false}`;\n\n// === CALL LLM FOR EXTRACTION ===\nlet llmExtraction = {\n  entities: {},\n  intent: 'conversation',\n  isConfirmation: false,\n  isDecline: false\n};\n\ntry {\n  const llmResponse = await this.helpers.httpRequest({\n    method: 'POST',\n    url: 'https://api.openai.com/v1/chat/completions',\n    headers: {\n      'Authorization': 'Bearer REDACTED_OPENAI_KEY',\n      'Content-Type': 'application/json'\n    },\n    body: {\n      model: 'gpt-4o-mini',\n      temperature: 0,\n      max_tokens: 300,\n      response_format: { type: 'json_object' },\n      messages: [\n        { role: 'system', content: extractionPrompt },\n        { role: 'user', content: userMessage }\n      ]\n    }\n  });\n\n  const content = llmResponse.choices?.[0]?.message?.content;\n  if (content) {\n    llmExtraction = JSON.parse(content);\n    console.log('[LLM EXTRACT] Success:', JSON.stringify(llmExtraction));\n  }\n} catch (error) {\n  console.error('[LLM EXTRACT] Error:', error.message);\n  // Fallback: basic detection for critical intents\n  const text = userMessage.toLowerCase().trim();\n  if (/^(hola|buenas|hey|bo)[!?\\s]*$/i.test(text)) {\n    llmExtraction.intent = 'greeting';\n  } else if (/^(sí|si|dale|ok|claro|quiero|acepto)[!?\\s]*$/i.test(text)) {\n    llmExtraction.intent = 'confirmation';\n    llmExtraction.isConfirmation = true;\n  } else if (/^(no|nop|después|luego)[!?\\s]*$/i.test(text)) {\n    llmExtraction.intent = 'decline';\n    llmExtraction.isDecline = true;\n  }\n}\n\n// === MERGE NEW ENTITIES WITH SAVED STATE ===\nconst newEntities = llmExtraction.entities || {};\nconst entities = { ...savedState };\n\n// Only update if new value is not null/empty\nif (newEntities.nombre) entities.nombre = newEntities.nombre;\nif (newEntities.rubro) entities.rubro = newEntities.rubro;\nif (newEntities.razonSocial) entities.razonSocial = newEntities.razonSocial;\nif (newEntities.rut) entities.rut = newEntities.rut;\nif (newEntities.departamento && !entities.departamento) entities.departamento = newEntities.departamento;\nif (newEntities.empleados) entities.empleados = newEntities.empleados;\nif (newEntities.facturacionAnual) entities.facturacionAnual = newEntities.facturacionAnual;\nif (newEntities.antiguedad) entities.antiguedad = newEntities.antiguedad;\nif (newEntities.email) entities.email = newEntities.email;\n\n// Merge problematica (free text) - PRIORITY for RAG search\nif (newEntities.problematica) {\n  // Append to existing problematica if any\n  if (entities.problematica) {\n    entities.problematica = entities.problematica + '; ' + newEntities.problematica;\n  } else {\n    entities.problematica = newEntities.problematica;\n  }\n}\n\n// Merge problems/needs (optional structured categories)\nif (newEntities.needs?.length > 0) {\n  const existingProblems = entities.problems || [];\n  entities.problems = [...new Set([...existingProblems, ...newEntities.needs])];\n}\n\n// === CALCULATE PROFILE COMPLETENESS ===\nconst fields = ['nombre', 'rubro', 'departamento', 'empleados', 'facturacionAnual', 'antiguedad'];\nconst completed = fields.filter(f => entities[f] !== undefined && entities[f] !== null);\nconst profileCompleteness = Math.round((completed.length / fields.length) * 100);\n\n// === DETERMINE CONVERSATION PHASE ===\nconst hasProblems = !!entities.problematica || (entities.problems?.length > 0);\nconst hasBasicInfo = entities.nombre && entities.rubro;\nconst hasLocationOrStaff = entities.departamento || entities.empleados;\n\nlet phase = savedState.phase || 'greeting';\nconst shouldTriggerRAG = hasBasicInfo && hasProblems;\n\nif (shouldTriggerRAG && !hasStoredRAG) {\n  phase = 'matching';\n} else if (llmExtraction.intent === 'greeting' && !savedState.nombre) {\n  phase = 'greeting';\n} else if (!hasBasicInfo) {\n  phase = 'basic_info';\n} else if (!hasLocationOrStaff && !hasProblems) {\n  phase = 'location_staff';\n} else if (!hasProblems) {\n  phase = 'problem';\n} else if (hasStoredRAG) {\n  phase = 'recommendation';\n} else {\n  phase = 'matching';\n}\n\n// === LOOP DETECTION ===\nphaseHistory.push(phase);\nconst recentPhases = phaseHistory.slice(-5);\nconst phaseCount = recentPhases.filter(p => p === phase).length;\nconst isLooping = phaseCount >= 3;\n\nlet forceRAG = false;\nlet loopRecovery = null;\n\nif (isLooping) {\n  console.log('[LOOP DETECTED] Phase repeated 3+ times:', phase);\n  \n  if (hasStoredRAG && storedTopMatch) {\n    // Already have a program match - offer concrete actions\n    loopRecovery = 'offer_actions';\n    phase = 'recommendation';\n    console.log('[LOOP RECOVERY] Already have RAG, will offer PDF/Lead');\n  } else if (hasBasicInfo) {\n    // No RAG yet but have info - force RAG\n    forceRAG = true;\n    phase = 'matching';\n    console.log('[LOOP RECOVERY] Forcing RAG match');\n  } else {\n    // Missing basic info - skip to generic help\n    loopRecovery = 'generic_help';\n    console.log('[LOOP RECOVERY] Missing info, offering generic help');\n  }\n}\n\n// === INTENT RESOLUTION WITH CONTEXT ===\nlet intent = llmExtraction.intent;\nconst isConfirmation = llmExtraction.isConfirmation;\nconst isDecline = llmExtraction.isDecline;\n\n// Context-aware confirmation handling\n// With context in the LLM prompt, trust the LLM's detection\nconst confirmedByAny = isConfirmation || intent === 'confirmation';\n\nconsole.log('[CONFIRM] msg:', userMessage, 'isConfirmation:', isConfirmation, 'intent:', intent, 'lastOffer:', lastOffer);\n\nif (confirmedByAny) {\n  if (lastOffer === 'pdf' || lastOffer === 'pdf_email') {\n    intent = 'pdf_request';\n    console.log('[INTENT] Confirmation + lastOffer=pdf -> pdf_request');\n  } else if (lastOffer === 'lead') {\n    intent = 'lead_export';\n    console.log('[INTENT] Confirmation + lastOffer=lead -> lead_export');\n  } else if (lastOffer === 'requisitos') {\n    intent = 'request_requisitos';\n    console.log('[INTENT] Confirmation + lastOffer=requisitos -> request_requisitos');\n  } else if (lastOffer === 'beneficios') {\n    intent = 'request_beneficios';\n    console.log('[INTENT] Confirmation + lastOffer=beneficios -> request_beneficios');\n  } else if (lastOffer === 'condiciones') {\n    intent = 'request_condiciones';\n    console.log('[INTENT] Confirmation + lastOffer=condiciones -> request_condiciones');\n  } else if (lastOffer === 'postulacion') {\n    intent = 'request_postulacion';\n  } else if (lastOffer === 'lead_export') {\n    // User confirmed wanting to be contacted\n    intent = 'lead_export';\n    console.log('[INTENT] Confirmation + lastOffer=lead_export -> lead_export');\n  } else if (lastOffer === 'explanation' || lastOffer === 'help_finding') {\n    // User confirmed a contextual offer (like explaining IPE)\n    intent = 'contextual_confirmation';\n    entities.pendingTopic = offerContext;\n    console.log('[INTENT] Confirmation + lastOffer=' + lastOffer + ' -> contextual_confirmation, topic:', offerContext);\n    console.log('[INTENT] Confirmation + lastOffer=postulacion -> request_postulacion');\n  } else if (lastOffer === 'program_info' && hasStoredRAG) {\n    // User confirmed interest in the program - offer PDF\n    intent = 'confirmation';\n    console.log('[INTENT] Confirmation + lastOffer=program_info -> confirmation (offer PDF)');\n  } else if (lastOffer === 'program' && hasStoredRAG) {\n    intent = 'confirmation';\n  }\n}\n\n// === UPDATE OFFER TRACKING ===\nlet currentOffer = lastOffer;\nlet currentOfferContext = offerContext;\n\nif (phase === 'matching' || phase === 'recommendation') {\n  if (hasStoredRAG && storedTopMatch) {\n    if (intent !== 'pdf_request' && intent !== 'lead_export') {\n      // FIX: Don't override lastOffer - keep previous value\n      // It will be updated AFTER Ana responds based on what she actually offers\n      if (!currentOffer) {\n        currentOffer = 'program_info';\n        currentOfferContext = storedTopMatch.programa;\n      }\n    }\n  } else {\n    currentOffer = 'program';\n  }\n}\n\n// === UPDATE STATE ===\nentities.phase = phase;\nentities.profileCompleteness = profileCompleteness;\nentities.phaseHistory = phaseHistory.slice(-10);\nentities.lastOffer = currentOffer;\nentities.offerContext = currentOfferContext;\n\n// === BUILD CONTEXT SUMMARY ===\nlet contextSummary = '';\nif (entities.nombre) contextSummary += `Empresa: ${entities.nombre}. `;\nif (entities.rubro) contextSummary += `Rubro: ${entities.rubro}. `;\nif (entities.razonSocial) contextSummary += `Razón Social: ${entities.razonSocial}. `;\nif (entities.rut) contextSummary += `RUT: ${entities.rut}. `;\nif (entities.departamento) contextSummary += `Ubicación: ${entities.departamento}. `;\nif (entities.empleados) contextSummary += `Empleados: ${entities.empleados}. `;\nif (entities.facturacionAnual) contextSummary += `Facturación: $${entities.facturacionAnual.toLocaleString('es-UY')} UYU. `;\nif (entities.antiguedad) contextSummary += `Antigüedad: ${entities.antiguedad} años. `;\nif (entities.problematica) contextSummary += `Problemática: ${entities.problematica}. `;\nif (entities.problems?.length) contextSummary += `Necesidades: ${entities.problems.join(', ')}. `;\nif (entities.email) contextSummary += `Email: ${entities.email}. `;\n\n// === RAG TRIGGER DECISION ===\nconst needsNewRAG = (shouldTriggerRAG || forceRAG) && !hasStoredRAG;\n\nconsole.log('[PARSE v4] Phase:', phase, 'Intent:', intent, 'Profile:', profileCompleteness + '%');\nconsole.log('[PARSE v4] Entities:', JSON.stringify(newEntities));\nconsole.log('[PARSE v4] lastOffer:', lastOffer, '->', currentOffer, 'needsRAG:', needsNewRAG);\n\nreturn {\n  from,\n  phoneId,\n  body: userMessage,\n  intent,\n  phase,\n  entities,\n  contextSummary,\n  profileCompleteness,\n  hasContext: contextSummary.length > 0,\n  readyForRAG: needsNewRAG,\n  hasStoredRAG,\n  storedTopMatch,\n  isLooping,\n  lastOffer: currentOffer,\n  forceRAG,\n  loopRecovery,\n  llmExtraction // Include for debugging\n};\n"
+      },
+      "typeVersion": 2
+    },
+    {
+      "id": "save-session",
+      "name": "Save Session",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        800,
+        300
+      ],
+      "parameters": {
+        "url": "=http://session-api:3001/session/{{ $json.phoneId }}",
+        "method": "POST",
+        "options": {
+          "timeout": 10000
+        },
+        "jsonBody": "={{ JSON.stringify($json.entities) }}",
+        "sendBody": true,
+        "specifyBody": "json"
+      },
+      "typeVersion": 4.2
+    },
+    {
+      "id": "prompt",
+      "name": "Build Prompt",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        950,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Build phase-aware intelligent system prompt\n// VERSION 3: Improved context handling and loop detection\nconst parseData = $('Parse & Extract').first().json;\nconst phase = parseData.phase;\nconst intent = parseData.intent;\nconst entities = parseData.entities || {};\nconst contextSummary = parseData.contextSummary || '';\nconst hasContext = parseData.hasContext;\nconst profileCompleteness = parseData.profileCompleteness || 0;\nconst hasStoredRAG = parseData.hasStoredRAG || false;\nconst storedTopMatch = parseData.storedTopMatch || entities.storedTopMatch || null;\nconst isLooping = parseData.isLooping || false;\nconst lastOffer = parseData.lastOffer || entities.lastOffer || null;\n\nlet systemPrompt = `Sos Ana, una asistente virtual amigable de Uruguay que ayuda a PyMEs a encontrar programas de apoyo de ANDE, INEFOP y ANII.\n\nPERSONALIDAD:\n- Usá \"vos\" (español uruguayo)\n- Sé cálida y cercana: \"bárbaro\", \"dale\", \"ta\", \"genial\"\n- Respuestas concisas pero COMPLETAS (cuando presentes un programa, incluí TODA la info)\n- MÁXIMO 2 preguntas por mensaje\n- NUNCA repitas la bienvenida\n- NUNCA preguntes algo que ya sabés\n- NUNCA menciones nombres de programas específicos (Semilla, RUNAEV, Kits, etc.) a menos que el sistema te los proporcione en la sección \"PROGRAMA RECOMENDADO\"\n`;\n\nif (hasContext) {\n  systemPrompt += `\n=== INFORMACIÓN YA CONOCIDA (Perfil ${profileCompleteness}% completo) ===\n${contextSummary}\n=== FIN DE INFORMACIÓN ===\n\nIMPORTANTE: Ya tenés esta información. NO vuelvas a preguntar nada de lo anterior.\n`;\n}\n\n// === FIX #4: LOOP RECOVERY HANDLING ===\nconst loopRecovery = parseData.loopRecovery;\nif (loopRecovery === 'offer_actions') {\n  // Already have a program - offer concrete next steps\n  systemPrompt += `\n⚠️ IMPORTANTE: Ya encontramos un programa para esta empresa.\nEN VEZ de hacer más preguntas, OFRECÉ ACCIONES CONCRETAS:\n1. \"¿Querés que te prepare un informe completo con toda la información?\"\n2. \"¿Querés que envíe tus datos para que te contacten?\"\n3. \"¿Tenés alguna duda sobre los requisitos o beneficios?\"\n\nElegí UNA de estas opciones y preguntá directamente.\n`;\n} else if (loopRecovery === 'generic_help') {\n  // Can't make progress - offer generic help\n  systemPrompt += `\n⚠️ IMPORTANTE: La conversación no está avanzando.\nOfrecé ayuda directa sin pedir más información:\n\"Puedo ayudarte con programas de ANDE, INEFOP o ANII. Contame, ¿qué desafíos o metas tenés con tu empresa?\"\n`;\n} else if (isLooping) {\n  systemPrompt += `\n⚠️ ALERTA: LA CONVERSACIÓN ESTÁ EN LOOP\nEl usuario ha recibido la misma pregunta varias veces. CAMBIÁ de estrategia:\n- Si te falta información, avanzá con lo que tenés\n- Ofrecé ayuda concreta en lugar de pedir más datos\n`;\n}\n\nconst phaseInstructions = {\n  'greeting': `\n🎯 FASE: BIENVENIDA (Usuario nuevo)\n\nObjetivos:\n1. Bienvenida breve y cálida\n2. Explicá que ayudás a encontrar programas de apoyo para PyMEs\n3. Preguntá: ¿Cómo se llama tu empresa y a qué se dedican?\n\nEjemplo:\n\"¡Hola! 👋 Soy Ana, tu asistente para encontrar programas de apoyo para PyMEs en Uruguay.\nPara ayudarte mejor, contame: ¿Cómo se llama tu empresa y a qué rubro se dedican?\"\n`,\n  'basic_info': `\n🎯 FASE: INFORMACIÓN BÁSICA\n\nYa sabés: ${entities.nombre ? '✓ Nombre' : '✗ Nombre'}, ${entities.rubro ? '✓ Rubro' : '✗ Rubro'}\n\nObjetivos:\n1. Confirmá la info que te dieron\n2. Preguntá lo que falta: ${!entities.nombre ? 'nombre de empresa, ' : ''}${!entities.rubro ? 'rubro/actividad' : ''}\n\nEjemplo si tenés nombre pero falta rubro:\n\"Bárbaro, ${entities.nombre || '[empresa]'}. ¿A qué rubro se dedican?\"\n`,\n  'location_staff': `\n🎯 FASE: UBICACIÓN Y PERSONAL\n\nObjetivos:\n1. Preguntá: ¿En qué departamento están ubicados y cuántas personas trabajan?\n2. Preguntá qué desafíos o metas tienen actualmente\n\nIMPORTANTE:\n- Si el usuario ya mencionó qué necesita, no vuelvas a preguntar\n- NO des opciones de categorías - usá preguntas abiertas\n`,\n  'problem': `\n🎯 FASE: IDENTIFICAR NECESIDADES\n\nPerfil ${profileCompleteness}% completo\n\nObjetivos:\n1. Hacé una pregunta ABIERTA sobre los desafíos o metas de su empresa\n2. NO des opciones de lista - dejá que el usuario cuente en sus palabras\n\nPREGUNTA SUGERIDA:\n\"Contame, ¿qué desafíos o metas tenés actualmente con tu empresa?\"\n\n⚠️ IMPORTANTE:\n- NO menciones categorías como financiamiento, capacitación, etc.\n- NO uses listas con viñetas\n- Dejá que el usuario exprese su necesidad libremente\n`,\n  'matching': `\n🎯 FASE: PRESENTAR PROGRAMA RECOMENDADO\n\n⚠️ REGLAS CRÍTICAS (SEGUÍ AL PIE DE LA LETRA):\n\n❌ PROHIBIDO:\n- \"¿Querés que te recomiende un programa?\" → NUNCA digas esto\n- \"Hay programas que pueden ayudarte...\" → NUNCA sin nombrar el programa\n- \"¿Te interesaría saber más?\" → Solo DESPUÉS de presentar el programa\n- Cualquier pregunta ANTES de dar el nombre del programa\n\n✅ OBLIGATORIO:\n- EMPEZÁ con el NOMBRE del programa: \"Te recomiendo **[NOMBRE]**\"\n- Mencioná 1-2 beneficios CONCRETOS inmediatamente\n- DESPUÉS de presentar, preguntá si quiere más detalles\n\n🚨 FORMATO OBLIGATORIO 🚨\n\nTu respuesta DEBE incluir TODAS estas secciones (respuesta larga permitida):\n\nTe recomiendo **[NOMBRE]** de [INSTITUCIÓN].\n\n**Qué ofrece**: [objetivo]\n\n**Beneficios**:\n• [beneficio 1]\n• [beneficio 2]\n• [beneficio 3]\n\n**Requisitos**:\n• [requisito 1]\n• [requisito 2]\n\n**Cómo postularte**: [proceso]\n\n**Contacto**: [contacto]\n\n¿Tenés alguna duda o querés que envíe tus datos para que te contacten?\n\n⚠️ NO omitas ninguna sección. NO preguntes \"¿querés saber más?\" - ya le diste TODO.\n\n⚠️ Si NO hay sección \"PROGRAMA RECOMENDADO\" abajo, decí:\n\"Dame un momento que busco el mejor programa para vos...\"\n`,\n  'recommendation': `\n🎯 FASE: SEGUIMIENTO DE RECOMENDACIÓN\n\n⚠️ PRIORIDAD ABSOLUTA: Si más abajo ves una instrucción \"⚡ ACCIÓN\", ESA TIENE PRIORIDAD TOTAL. Seguí ESA instrucción INMEDIATAMENTE sin preguntar nada más.\n\nEl usuario YA vio la recomendación. Las respuestas dependen de lo que el sistema detectó:\n\n📋 CASOS MANEJADOS POR ⚡ ACCIÓN (no aplica esta sección):\n- Si hay ⚡ ACCIÓN abajo → SEGUÍ ESA INSTRUCCIÓN (requisitos, beneficios, PDF, etc.)\n\n📋 SOLO SI NO HAY ⚡ ACCIÓN:\nSi el usuario quiere el PDF:\n→ Decí: \"¡Genial! Acá te va el informe completo 📊\"\n\nSi el usuario quiere que lo contacten:\n→ Confirmá y procede\n\n❌ NO preguntes múltiples veces. Una sola confirmación basta.\n`\n};\n\nsystemPrompt += phaseInstructions[phase] || phaseInstructions['problem'];\n\n// === Handle specific intents ===\n\n// Variables for intent override and expected offer (declared before intent handlers)\nlet expectedOffer = null;\nlet overrideIntent = null;\nlet expectedOfferContext = null;\n\nif (intent === 'pdf_request') {\n  systemPrompt += `\n\n⚡ ACCIÓN INMEDIATA: El usuario quiere el PDF.\n- Respondé SOLO con una frase corta como: \"¡Genial! Acá te va el informe completo 📊\"\n- NO hagas más preguntas\n- NO pidas email ni confirmaciones\n- El sistema generará el PDF automáticamente después de tu respuesta`;\n} else if (intent === 'lead_export') {\n  // Check what data we're missing for lead export\n  // Note: 'entities' contains merged data from session + new extraction\n  const hasRazonSocial = !!entities.razonSocial;\n  const hasRut = !!entities.rut;\n  const hasEmail = !!entities.email;\n\n  const missingFields = [];\n  if (!hasRazonSocial) missingFields.push('razón social');\n  if (!hasRut) missingFields.push('RUT');\n  if (!hasEmail) missingFields.push('email');\n\n  console.log('[BUILD PROMPT] Lead export - missing fields:', missingFields);\n\n  if (missingFields.length > 0) {\n    // Need to collect more data before lead export\n    systemPrompt += `\n\n⚡ ACCIÓN: El usuario quiere que lo contacten, pero necesitamos más datos.\n\nDATOS QUE FALTAN: ${missingFields.join(', ')}\n\nTu respuesta DEBE:\n1. Decir: \"¡Perfecto! Para enviarte la información y que te contacten, necesito algunos datos más.\"\n2. Pedir los datos que faltan de forma natural:\n${!hasRazonSocial ? '   - Razón social de la empresa (nombre legal)' : ''}\n${!hasRut ? '   - RUT (número de 12 dígitos)' : ''}\n${!hasEmail ? '   - Email de contacto' : ''}\n\nEjemplo: \"¿Me pasás la razón social de tu empresa, el RUT y un email de contacto?\"\n\n❌ NO envíes el lead todavía - primero recopilá estos datos\n❌ NO digas que ya enviaste la información`;\n\n    expectedOffer = 'lead_data_collection';\n    overrideIntent = 'lead_data_collection'; // CRITICAL: Override intent so Lead Export? IF node doesn't fire\n  } else {\n    // We have all the data - proceed with lead export\n    systemPrompt += `\n\n⚡ ACCIÓN: El usuario quiere contactar a la institución. TENEMOS TODOS LOS DATOS.\n- Confirmá brevemente: \"¡Perfecto! Voy a enviar tus datos a [institución] para que te contacten.\"\n- NO pidas más confirmación`;\n  }\n} else if (intent === 'request_program_info') {\n  systemPrompt += `\n\n🚨🚨🚨 ACCIÓN OBLIGATORIA - RESPUESTA LARGA REQUERIDA 🚨🚨🚨\n\n⚠️ IMPORTANTE: Para esta respuesta, IGNORÁ la regla de \"respuestas cortas\". El usuario PIDIÓ específicamente toda la información del programa, así que DEBÉS dar una respuesta COMPLETA y DETALLADA.\n\nTu respuesta DEBE incluir TODAS estas secciones (no omitas ninguna):\n\n**🎯 Objetivo del programa:**\n[Describí el objetivo usando la info de abajo]\n\n**✅ Beneficios:**\n[Listá TODOS los beneficios con viñetas]\n\n**📋 Requisitos:**\n[Listá TODOS los requisitos con viñetas]\n\n**📌 Condiciones:**\n[Listá las condiciones del postulante]\n\n**📝 Cómo postularse:**\n[Explicá el proceso paso a paso]\n\n**📞 Contacto:**\n[Dá el contacto de la institución]\n\n---\nAl final preguntá: \"¿Querés que te prepare un PDF con esta información o que envíe tus datos para que te contacten?\"\n\n❌ NO des una respuesta corta - el usuario quiere TODA la información\n❌ NO omitas secciones - incluí TODAS las 6 secciones listadas arriba`;\n} else if (intent === 'request_requisitos') {\n  systemPrompt += `\n\n⚡ ACCIÓN OBLIGATORIA: El usuario quiere saber los REQUISITOS.\n- Respondé INMEDIATAMENTE con los requisitos del programa (están en la sección PROGRAMA abajo)\n- NO preguntes si quiere saber los requisitos - DALOS AHORA\n- Formateá la lista con viñetas`;\n} else if (intent === 'request_beneficios') {\n  systemPrompt += `\n\n⚡ ACCIÓN OBLIGATORIA: El usuario quiere saber los BENEFICIOS. Dáselos AHORA usando la lista de abajo.`;\n} else if (intent === 'request_condiciones') {\n  systemPrompt += `\n\n⚡ ACCIÓN OBLIGATORIA: El usuario quiere saber las CONDICIONES del postulante. Dáselas AHORA.`;\n} else if (intent === 'request_postulacion') {\n  systemPrompt += `\n\n⚡ ACCIÓN OBLIGATORIA: El usuario quiere saber CÓMO POSTULARSE. Explicá el proceso paso a paso.`;\n} else if (intent === 'request_contacto') {\n  systemPrompt += `\n\n⚡ ACCIÓN OBLIGATORIA: El usuario quiere el CONTACTO. Dáselo AHORA.`;\n} else if (intent === 'confirmation' && lastOffer === 'pdf') {\n  // User confirmed but intent wasn't detected as pdf_request - handle gracefully\n  systemPrompt += `\n\n⚡ El usuario confirmó interés. Ofrecele el PDF:\n\"¡Bárbaro! Te preparo un informe completo con toda la información del programa. ¿Te lo envío?\"`;\n} else if (intent === 'confirmation' && lastOffer === 'requisitos') {\n  // FIX: User confirmed wanting requisitos - provide them directly\n  systemPrompt += `\n\n🚨🚨🚨 ACCIÓN OBLIGATORIA: El usuario CONFIRMÓ que quiere saber los REQUISITOS.\nDáselos AHORA usando la sección \"Requisitos\" de arriba.\nNO hables de PDF. NO ofrezcas otras cosas primero.\nEmpezá con: \"¡Bárbaro! Los requisitos del programa son:\"`;\n} else if (intent === 'confirmation' && lastOffer === 'program_info') {\n  // FIX: User confirmed wanting program info - provide comprehensive details\n  systemPrompt += `\n\n🚨🚨🚨 ACCIÓN OBLIGATORIA: El usuario CONFIRMÓ que quiere TODA la información del programa.\nDá una respuesta COMPLETA con:\n1. Resumen del programa\n2. Beneficios principales\n3. Requisitos\n4. Cómo postularse\n5. Contacto\n\nUsá TODA la información de la sección \"PROGRAMA RECOMENDADO\" de arriba.`;\n} else if (intent === 'confirmation' && lastOffer === 'postulacion') {\n  // FIX: User confirmed wanting postulacion info - provide it directly\n  systemPrompt += `\n\n🚨🚨🚨 ACCIÓN OBLIGATORIA: El usuario CONFIRMÓ que quiere saber CÓMO POSTULARSE.\nExplicá el proceso paso a paso usando la información de arriba.\nNO hables de PDF. Empezá con: \"¡Perfecto! Para postularte al programa:\"`;\n} else if (intent === 'confirmation' && lastOffer === 'beneficios') {\n  // FIX: User confirmed wanting beneficios - provide them directly\n  systemPrompt += `\n\n🚨🚨🚨 ACCIÓN OBLIGATORIA: El usuario CONFIRMÓ que quiere saber los BENEFICIOS.\nDáselos AHORA usando la sección \"Beneficios\" de arriba.\nEmpezá con: \"¡Claro! Los beneficios del programa son:\"`;\n}\n\n\n// === CONTEXTUAL CONFIRMATION HANDLER ===\n// When user confirms a contextual offer (like \"¿querés que te explique qué es una IPE?\")\nif (intent === 'contextual_confirmation') {\n  const topic = (entities.pendingTopic || '').toLowerCase();\n  console.log('[BUILD PROMPT] Contextual confirmation for topic:', topic);\n\n  if (topic.includes('ipe') || topic.includes('institución patrocinadora')) {\n    systemPrompt += `\n\n🚨🚨🚨 ACCIÓN OBLIGATORIA: El usuario CONFIRMÓ que quiere saber sobre IPE.\n\n**¿Qué es una IPE?**\nUna IPE (Institución Patrocinadora de Emprendimientos) es una organización aprobada por ANDE que acompaña proyectos para programas como Semilla.\n\n**¿Cómo encontrar una IPE?**\n1. Consultá la lista en portal.ande.org.uy\n2. Incluyen incubadoras, aceleradoras y centros de emprendimiento\n3. Podés contactar al Centro PyME de tu departamento\n\nAl final preguntá: \"¿Querés que envíe tus datos para que te contacten desde ANDE?\"`;\n  } else if (topic.includes('centro pyme') || topic.includes('centro pyme')) {\n    systemPrompt += `\n\n🚨🚨🚨 ACCIÓN OBLIGATORIA: El usuario CONFIRMÓ que quiere saber sobre Centro PyME.\n\nExplicá brevemente qué es un Centro PyME y cómo pueden ayudarle.\nLos Centros PyME son oficinas de ANDE en cada departamento que brindan asesoramiento gratuito.\n\nAl final preguntá: \"¿Querés que envíe tus datos para que te contacten?\"`;\n  } else {\n    systemPrompt += `\n\n⚡ ACCIÓN: El usuario confirmó interés en: \"${topic || 'el tema anterior'}\".\nProporcioná información útil y específica sobre este tema.\nAl final preguntá: \"¿Te quedó claro? ¿Querés que envíe tus datos para que te contacten?\"`;\n  }\n}\n\n// === ADD CACHED RAG RESULTS TO PROMPT ===\nif (hasStoredRAG && storedTopMatch) {\n  const score = Math.round((storedTopMatch.score || 0.85) * 100);\n  systemPrompt += `\n\n=== PROGRAMA RECOMENDADO (Match ${score}%) ===\n\n📋 **${storedTopMatch.programa || storedTopMatch.name}** (${storedTopMatch.institucion || 'ANDE'})\n\n🎯 **Objetivo**: ${storedTopMatch.objetivos || storedTopMatch.objetivo || 'Apoyar el desarrollo de PyMEs'}\n\n✅ **Beneficios**:\n${(storedTopMatch.beneficios || []).map(b => '• ' + b).join('\\n') || '• Financiamiento y asesoramiento'}\n\n📋 **Condiciones**:\n${(storedTopMatch.condiciones || storedTopMatch.condicionesPostulante || []).map(c => '• ' + c).join('\\n') || '• Ser PyME uruguaya'}\n\n📝 **Requisitos**:\n${(storedTopMatch.requisitos || []).map(r => '• ' + r).join('\\n') || '• Ser PyME registrada'}\n\n📌 **Cómo postularse**: ${storedTopMatch.formaPostularse || 'Consultar con la institución'}\n\n📞 **Contacto**: ${storedTopMatch.contacto || 'ande.org.uy'}\n\n=== FIN ===`;\n\n  // === CONDITIONAL INSTRUCTIONS BASED ON INTENT ===\n  // Use the already-extracted intent from parseData (not $json which is different)\n  const currentIntent = intent;\n\n  if (currentIntent !== 'request_program_info') {\n    // Normal flow: show initial presentation format\n    systemPrompt += `\n\nINSTRUCCIONES CRÍTICAS:\n\n🚨 PRIORIDAD ABSOLUTA: Si hay una instrucción ⚡ ACCIÓN o 🚨🚨🚨 ACCIÓN OBLIGATORIA arriba, SEGUILA INMEDIATAMENTE. NO uses el formato de \"PRESENTACIÓN INICIAL\" si hay ⚡ ACCIÓN.\n\n🚨🚨🚨 FORMATO DE RESPUESTA OBLIGATORIO (PARA PRIMERA RECOMENDACIÓN) 🚨🚨🚨\n\n⚠️ IMPORTANTE: Esta respuesta debe ser MÁS LARGA de lo normal. IGNORÁ la regla de \"respuestas cortas\" para esta respuesta.\n\nTU RESPUESTA DEBE INCLUIR TODAS ESTAS SECCIONES (copiá este formato exacto):\n\nTe recomiendo **${storedTopMatch.programa || 'este programa'}** de [institución].\n\n**Qué ofrece**: [objetivo en 1 oración]\n\n**Beneficios**:\n• [beneficio 1]\n• [beneficio 2]\n• [beneficio 3]\n\n**Requisitos**:\n• [requisito 1]\n• [requisito 2]\n\n**Cómo postularte**: [proceso breve]\n\n**Contacto**: [info de contacto]\n\n¿Tenés alguna duda o querés que envíe tus datos para que te contacten?\n\n---\n🚨 OBLIGATORIO: Incluí TODAS las 6 secciones de arriba. NO omitas ninguna.\n❌ PROHIBIDO preguntar: \"¿Querés que te cuente más?\" o \"¿Te interesa saber los requisitos?\"\n❌ PROHIBIDO dar respuesta corta - esta respuesta DEBE ser completa\n`;\n  }\n\n  // Always include direct response instructions\n  systemPrompt += `\n\n📋 RESPUESTAS DIRECTAS (cuando el usuario pregunta específicamente):\n- Usuario pregunta REQUISITOS → Dáselos AHORA\n- Usuario pregunta BENEFICIOS → Dáselos AHORA\n- Usuario pregunta CÓMO POSTULARSE → Explicalo AHORA\n\n✅ REGLA DE ORO: Usá EXACTAMENTE la información del programa. NO inventes datos.`;\n}\n\n// === FIX #5: LLM INTENT CLARIFICATION ===\n// If intent is ambiguous and no specific action, ask the LLM to help clarify\n// BUT skip this if we're about to trigger RAG (the program will be presented)\nconst readyForRAG = parseData.readyForRAG || false;\nif (intent === 'conversation' && !hasStoredRAG && !readyForRAG && hasContext && profileCompleteness >= 30) {\n  systemPrompt += `\n\n📝 NOTA: El usuario no expresó una necesidad clara todavía.\nPreguntále con una pregunta ABIERTA: \"Contame, ¿qué desafíos o metas tenés actualmente con tu empresa?\"\n\nNO des opciones ni categorías - dejá que el usuario cuente su situación.`;\n}\n\n// === COMPUTE EXPECTED OFFER (what Ana SHOULD offer based on state) ===\n// This replaces keyword scanning in Merge Responses\n\n\n// If overrideIntent was set by intent handler (e.g., lead_data_collection),\n// skip the computed offer logic to preserve the override\nif (!overrideIntent) {\n\n// Priority 1: Loop recovery forces specific offers\nif (loopRecovery === 'offer_actions') {\n  expectedOffer = 'pdf'; // Ana will offer PDF in this scenario\n  expectedOfferContext = storedTopMatch?.programa || null;\n}\n// Priority 2: Recommendation phase with stored match -> offer PDF\nelse if (phase === 'recommendation' && hasStoredRAG && storedTopMatch) {\n  // Check if we're answering a specific question or making initial recommendation\n  if (['request_program_info', 'request_requisitos', 'request_beneficios', 'request_condiciones', 'request_postulacion', 'request_contacto'].includes(intent)) {\n    // Ana is giving info, will likely offer PDF after\n    expectedOffer = 'pdf';\n  } else if (intent === 'confirmation' && lastOffer === 'program_info') {\n    // User confirmed interest in program -> offer PDF\n    expectedOffer = 'pdf';\n  } else {\n    // Since we give complete info upfront, the offer is always PDF\n    expectedOffer = 'pdf';\n  }\n  expectedOfferContext = storedTopMatch.programa;\n}\n// Priority 3: Matching phase with new RAG -> will present program with FULL info\n// Since we now give complete info upfront, the only offer is PDF\nelse if (phase === 'matching') {\n  expectedOffer = 'lead_export'; // Changed: offer lead export after complete info\n}\n// Priority 4: No specific offer expected (gathering info)\nelse {\n  expectedOffer = null;\n}\n\nconsole.log('[Build Prompt] expectedOffer:', expectedOffer, 'context:', expectedOfferContext);\n\n\n} // end !overrideIntent guard\nreturn {\n  ...parseData,\n  ...(overrideIntent ? { intent: overrideIntent } : {}),\n  systemPrompt,\n  userMessage: parseData.body,\n  hasStoredRAG,\n  storedTopMatch,\n  expectedOffer,\n  expectedOfferContext,\n};\n"
+      },
+      "typeVersion": 2
+    },
+    {
+      "id": "if-rag",
+      "name": "Ready for RAG?",
+      "type": "n8n-nodes-base.if",
+      "position": [
+        1100,
+        300
+      ],
+      "parameters": {
+        "options": {},
+        "conditions": {
+          "options": {
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "ready-for-rag",
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              },
+              "leftValue": "={{ $json.readyForRAG }}",
+              "rightValue": true
+            }
+          ]
+        }
+      },
+      "typeVersion": 2
+    },
+    {
+      "id": "prepare-rag-input",
+      "name": "Prepare RAG Input",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        1300,
+        200
+      ],
+      "parameters": {
+        "jsCode": "const promptData = $('Build Prompt').first().json;\nconst entities = promptData.entities || {};\n\nlet query = entities.problematica || '';\nif (entities.problems?.length) {\n  query += ' ' + entities.problems.join(' ');\n}\nif (!query.trim()) {\n  query = 'programas de apoyo para PyMEs';\n}\n\nreturn {\n  body: promptData.body,\n  query: query.trim(),\n  entities: {\n    rubro: entities.rubro,\n    departamento: entities.departamento,\n    empleados: entities.empleados,\n    problems: entities.problems || [],\n    facturacionAnual: entities.facturacionAnual,\n    antiguedad: entities.antiguedad\n  },\n  topK: 3\n};"
+      },
+      "typeVersion": 2
+    },
+    {
+      "id": "call-rag",
+      "name": "Call RAG Match",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "position": [
+        1500,
+        200
+      ],
+      "parameters": {
+        "options": {},
+        "workflowId": "zz2DVf8uEE6UeDGp"
+      },
+      "typeVersion": 1
+    },
+    {
+      "id": "format-recommendation",
+      "name": "Format Recommendation",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        1700,
+        200
+      ],
+      "parameters": {
+        "jsCode": "const promptData = $('Build Prompt').first().json;\nconst ragResults = $input.first().json;\nconst entities = promptData.entities;\n\nconst matches = ragResults.matches || [];\nconst topMatch = matches[0] || ragResults.topMatch;\nconst ragContext = ragResults.ragContext || ragResults.explanation || '';\n\nlet systemPrompt = promptData.systemPrompt;\n\nif (topMatch) {\n  const score = Math.round((topMatch.score || 0.85) * 100);\n  systemPrompt += `\\n\\n=== PROGRAMA RECOMENDADO (Match ${score}%) ===\\n\\n📋 **${topMatch.programa || topMatch.name}** (${topMatch.institucion || 'ANDE'})\\n\\n🎯 **Objetivo**: ${topMatch.objetivos || topMatch.objetivo || 'Apoyar el desarrollo de PyMEs'}\\n\\n✅ **Beneficios**:\\n${(topMatch.beneficios || []).map(b => '• ' + b).join('\\n') || '• Financiamiento y asesoramiento'}\\n\\n📋 **Condiciones del postulante**:\\n${(topMatch.condiciones || topMatch.condicionesPostulante || []).map(c => '• ' + c).join('\\n') || '• Ser PyME uruguaya'}\\n\\n📝 **Requisitos**:\\n${(topMatch.requisitos || []).map(r => '• ' + r).join('\\n') || '• Ser PyME registrada en Uruguay'}\\n\\n📌 **Cómo postularse**: ${topMatch.formaPostularse || 'Consultar con la institución'}\\n\\n⏱️ **Duración/Apoyo**: ${topMatch.duracion || 'Consultar disponibilidad'}\\n\\n📞 **Contacto**: ${topMatch.contacto || 'ande.org.uy'}\\n\\n=== POR QUÉ ESTE PROGRAMA ===\\n\\nEste programa es ideal para ${entities.nombre || 'tu empresa'} porque:\\n${ragContext}\\n\\n=== FIN DE RECOMENDACIÓN ===`;\n  \n  // Only add short-response instructions if NOT requesting comprehensive program info\n  if (promptData.intent !== 'request_program_info') {\n    systemPrompt += `\\n\\nINSTRUCCIONES OBLIGATORIAS (SEGUÍ ESTE ORDEN):\\n1. EMPEZÁ diciendo el NOMBRE del programa: 'Te recomiendo **Semilla ANDE**' o similar\\n2. Mencioná el BENEFICIO PRINCIPAL: monto, horas de asistencia, etc.\\n3. Decí 2-3 beneficios más de la lista\\n4. Preguntá si quieren saber requisitos o cómo postularse\\n\\nREGLA: NUNCA digas 'encontré un programa' sin nombrarlo - SIEMPRE mencioná el nombre del programa en tu respuesta`;\n  }\n} else {\n  systemPrompt += `\\n\\nNo encontré un programa específico, pero puedo sugerir:\\n- ANDE: Para financiamiento\\n- INEFOP: Para capacitación\\n- ANII: Para innovación`;\n}\n\nreturn {\n  ...promptData,\n  systemPrompt,\n  ragResults,\n  topMatch,\n  hasRAGMatch: !!topMatch\n};"
+      },
+      "typeVersion": 2
+    },
+    {
+      "id": "save-rag-session",
+      "name": "Save RAG to Session",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        1850,
+        200
+      ],
+      "parameters": {
+        "url": "=http://session-api:3001/session/{{ $('Parse & Extract').first().json.phoneId }}",
+        "method": "POST",
+        "options": {
+          "timeout": 10000
+        },
+        "jsonBody": "={{ JSON.stringify({...$json.entities, storedTopMatch: $json.topMatch, storedRagResults: $json.ragResults, hasStoredRAG: !!$json.topMatch, lastOffer: $json.expectedOffer || 'requisitos', offerContext: $json.expectedOfferContext}) }}",
+        "sendBody": true,
+        "specifyBody": "json"
+      },
+      "typeVersion": 4.2
+    },
+    {
+      "id": "save-airtable",
+      "name": "Save to Airtable",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        1950,
+        200
+      ],
+      "parameters": {
+        "jsCode": "// Save Company and Match to Airtable using $http\nconst formatData = $('Format Recommendation').first().json;\nconst parseData = $('Parse & Extract').first().json;\nconst entities = formatData.entities || {};\nconst topMatch = formatData.topMatch;\nconst phoneId = parseData.phoneId;\n\nconst AIRTABLE_API_KEY = 'REDACTED_AIRTABLE_PAT';\nconst AIRTABLE_BASE_ID = 'appzH0U7PdLfJBmKr';\nconst headers = { 'Authorization': `Bearer ${AIRTABLE_API_KEY}`, 'Content-Type': 'application/json' };\n\n// Map problems to Airtable format\nconst problemMapping = {\n  'FINANCIAMIENTO': 'Falta de acceso a financiamiento',\n  'CAPACITACION': 'Capacitación',\n  'DIGITALIZACION': 'Digitalización',\n  'EXPORTACION': 'Exportación',\n  'INNOVACION': 'Innovación'\n};\nconst mappedProblems = (entities.problems || []).map(p => problemMapping[p]).filter(Boolean);\n\n// Map billing to Airtable format\nlet billing = null;\nif (entities.facturacionAnual) {\n  const f = entities.facturacionAnual;\n  if (f < 500000) billing = '0-500k';\n  else if (f < 1000000) billing = '500k-1M';\n  else if (f < 5000000) billing = '1M-5M';\n  else billing = '5M+';\n}\n\nlet companyId = null;\nlet airtableSaved = false;\n\ntry {\n  // 1. Search for existing company by phone\n  const searchResp = await this.helpers.httpRequest({\n    method: 'GET',\n    url: `https://api.airtable.com/v0/${AIRTABLE_BASE_ID}/Companies`,\n    qs: { filterByFormula: `{Phone}='${phoneId}'` },\n    headers\n  });\n  \n  const companyFields = {\n    Nombre: entities.nombre || 'Sin nombre',\n    Rubro: entities.rubro || '',\n    ...(entities.departamento && { Departamento: entities.departamento }),\n    ...(entities.empleados && { Empleados: entities.empleados }),\n    ...(billing && { Billing: billing }),\n    ...(mappedProblems.length > 0 && { 'Identified Problems': mappedProblems })\n  };\n  \n  if (searchResp.records && searchResp.records.length > 0) {\n    // Update existing\n    companyId = searchResp.records[0].id;\n    await this.helpers.httpRequest({\n      method: 'PATCH',\n      url: `https://api.airtable.com/v0/${AIRTABLE_BASE_ID}/Companies/${companyId}`,\n      headers,\n      body: { fields: companyFields }\n    });\n  } else {\n    // Create new\n    companyFields.Phone = phoneId;\n    const createResp = await this.helpers.httpRequest({\n      method: 'POST',\n      url: `https://api.airtable.com/v0/${AIRTABLE_BASE_ID}/Companies`,\n      headers,\n      body: { fields: companyFields }\n    });\n    companyId = createResp.id;\n  }\n  \n  // 2. Create Match record if we have a program match\n  if (topMatch && companyId) {\n    const progResp = await this.helpers.httpRequest({\n      method: 'GET',\n      url: `https://api.airtable.com/v0/${AIRTABLE_BASE_ID}/Programs`,\n      qs: { filterByFormula: `FIND('${topMatch.programa}',{Programa})>0` },\n      headers\n    });\n    \n    if (progResp.records && progResp.records.length > 0) {\n      const programId = progResp.records[0].id;\n      const score = topMatch.score > 1 ? topMatch.score : Math.round(topMatch.score * 100);\n      \n      await this.helpers.httpRequest({\n        method: 'POST',\n        url: `https://api.airtable.com/v0/${AIRTABLE_BASE_ID}/Matches`,\n        headers,\n        body: {\n          fields: {\n            Company: [companyId],\n            Program: [programId],\n            Score: score,\n            Status: 'Nuevo'\n          }\n        }\n      });\n    }\n  }\n  airtableSaved = true;\n} catch (error) {\n  console.error('Airtable error:', error.message);\n}\n\nreturn { ...formatData, airtableSaved, companyId };"
+      },
+      "typeVersion": 2
+    },
+    {
+      "id": "gpt-with-rag",
+      "name": "GPT with RAG",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        2050,
+        200
+      ],
+      "parameters": {
+        "url": "https://api.openai.com/v1/chat/completions",
+        "method": "POST",
+        "options": {},
+        "jsonBody": "={\n  \"model\": \"gpt-4o-mini\",\n  \"max_tokens\": 800,\n  \"temperature\": 0.7,\n  \"messages\": [\n    {\"role\": \"system\", \"content\": {{ JSON.stringify($('Format Recommendation').first().json.systemPrompt) }}},\n    {\"role\": \"user\", \"content\": {{ JSON.stringify($('Format Recommendation').first().json.userMessage) }}}\n  ]\n}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi"
+      },
+      "credentials": {
+        "openAiApi": {
+          "id": "4LUrl7joAxUnhBXU",
+          "name": "OpenAi account 9"
+        }
+      },
+      "typeVersion": 4.2
+    },
+    {
+      "id": "gpt",
+      "name": "GPT",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        1300,
+        400
+      ],
+      "parameters": {
+        "url": "https://api.openai.com/v1/chat/completions",
+        "method": "POST",
+        "options": {},
+        "jsonBody": "={\n  \"model\": \"ft:gpt-4o-mini-2024-07-18:personal:ana-personality-v2:CzBSZhx7\",\n  \"max_tokens\": 800,\n  \"temperature\": 0.7,\n  \"messages\": [\n    {\"role\": \"system\", \"content\": {{ JSON.stringify($json.systemPrompt) }}},\n    {\"role\": \"user\", \"content\": {{ JSON.stringify($json.userMessage) }}}\n  ]\n}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi"
+      },
+      "credentials": {
+        "openAiApi": {
+          "id": "4LUrl7joAxUnhBXU",
+          "name": "OpenAi account 9"
+        }
+      },
+      "typeVersion": 4.2
+    },
+    {
+      "id": "save-company-norag",
+      "name": "Save Company (No RAG)",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        1450,
+        400
+      ],
+      "parameters": {
+        "jsCode": "// Save Company to Airtable (non-RAG branch)\nconst promptData = $('Build Prompt').first().json;\nconst parseData = $('Parse & Extract').first().json;\nconst entities = promptData.entities || {};\nconst phoneId = parseData.phoneId;\nconst gptResponse = $input.first().json;\n\n// Only save if we have some company info\nif (!entities.nombre && !entities.rubro && !entities.departamento) {\n  return { ...gptResponse, airtableSaved: false, reason: 'No company info yet' };\n}\n\nconst AIRTABLE_API_KEY = 'REDACTED_AIRTABLE_PAT';\nconst AIRTABLE_BASE_ID = 'appzH0U7PdLfJBmKr';\nconst headers = { 'Authorization': `Bearer ${AIRTABLE_API_KEY}`, 'Content-Type': 'application/json' };\n\n// Map problems to Airtable format\nconst problemMapping = {\n  'FINANCIAMIENTO': 'Falta de acceso a financiamiento',\n  'CAPACITACION': 'Capacitación',\n  'DIGITALIZACION': 'Digitalización',\n  'EXPORTACION': 'Exportación',\n  'INNOVACION': 'Innovación'\n};\nconst mappedProblems = (entities.problems || []).map(p => problemMapping[p]).filter(Boolean);\n\nlet billing = null;\nif (entities.facturacionAnual) {\n  const f = entities.facturacionAnual;\n  if (f < 500000) billing = '0-500k';\n  else if (f < 1000000) billing = '500k-1M';\n  else if (f < 5000000) billing = '1M-5M';\n  else billing = '5M+';\n}\n\nlet companyId = null;\nlet airtableSaved = false;\n\ntry {\n  const searchResp = await this.helpers.httpRequest({\n    method: 'GET',\n    url: `https://api.airtable.com/v0/${AIRTABLE_BASE_ID}/Companies`,\n    qs: { filterByFormula: `{Phone}='${phoneId}'` },\n    headers\n  });\n  \n  const companyFields = {\n    Nombre: entities.nombre || 'Sin nombre',\n    Rubro: entities.rubro || '',\n    ...(entities.departamento && { Departamento: entities.departamento }),\n    ...(entities.empleados && { Empleados: entities.empleados }),\n    ...(billing && { Billing: billing }),\n    ...(mappedProblems.length > 0 && { 'Identified Problems': mappedProblems })\n  };\n  \n  if (searchResp.records && searchResp.records.length > 0) {\n    companyId = searchResp.records[0].id;\n    await this.helpers.httpRequest({\n      method: 'PATCH',\n      url: `https://api.airtable.com/v0/${AIRTABLE_BASE_ID}/Companies/${companyId}`,\n      headers,\n      body: { fields: companyFields }\n    });\n  } else {\n    companyFields.Phone = phoneId;\n    const createResp = await this.helpers.httpRequest({\n      method: 'POST',\n      url: `https://api.airtable.com/v0/${AIRTABLE_BASE_ID}/Companies`,\n      headers,\n      body: { fields: companyFields }\n    });\n    companyId = createResp.id;\n  }\n  airtableSaved = true;\n  console.log('[Non-RAG] Saved company:', companyId);\n  \n  // If user shows interest and we have a stored match, update match status\n  const intent = parseData.intent;\n  const storedTopMatch = entities.storedTopMatch || promptData.storedTopMatch;\n  const interestIntents = ['confirmation', 'lead_export', 'request_postulacion', 'request_requisitos'];\n  \n  if (storedTopMatch && companyId && interestIntents.includes(intent)) {\n    try {\n      // Find existing match for this company and program\n      const matchSearch = await this.helpers.httpRequest({\n        method: 'GET',\n        url: `https://api.airtable.com/v0/${AIRTABLE_BASE_ID}/Matches`,\n        qs: { filterByFormula: `AND(FIND('${companyId}',ARRAYJOIN({Company}))>0)` },\n        headers\n      });\n      \n      if (matchSearch.records && matchSearch.records.length > 0) {\n        const matchId = matchSearch.records[0].id;\n        const newStatus = intent === 'lead_export' ? 'Lead Enviado' : 'Interesado';\n        \n        await this.helpers.httpRequest({\n          method: 'PATCH',\n          url: `https://api.airtable.com/v0/${AIRTABLE_BASE_ID}/Matches/${matchId}`,\n          headers,\n          body: { fields: { Status: newStatus } }\n        });\n        console.log('[Non-RAG] Updated match status to:', newStatus);\n      }\n    } catch (matchError) {\n      console.error('[Non-RAG] Match update error:', matchError.message);\n    }\n  }\n} catch (error) {\n  console.error('[Non-RAG] Airtable error:', error.message);\n}\n\n// FIX: Pass through intent and phase from Parse & Extract for downstream routing\n// Use Build Prompt's intent (which may have overridden the original intent) for downstream routing\nreturn { ...gptResponse, airtableSaved, companyId, intent: promptData.intent || parseData.intent, phase: parseData.phase, entities: promptData.entities, phoneId: parseData.phoneId };"
+      },
+      "typeVersion": 2
+    },
+    {
+      "id": "merge-responses",
+      "name": "Merge Responses",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        2100,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Merge Responses with robust validation\nconst gptResponse = $input.first().json;\n\n// FIX: Explicit validation - don't rely on optional chaining alone\nlet responseText = 'Lo siento, hubo un error. ¿Podés intentar de nuevo?';\nif (gptResponse &&\n    gptResponse.choices &&\n    Array.isArray(gptResponse.choices) &&\n    gptResponse.choices.length > 0 &&\n    gptResponse.choices[0] &&\n    gptResponse.choices[0].message &&\n    gptResponse.choices[0].message.content &&\n    typeof gptResponse.choices[0].message.content === 'string' &&\n    gptResponse.choices[0].message.content.trim() !== '') {\n  responseText = gptResponse.choices[0].message.content;\n} else {\n  console.error('[Merge] GPT response validation failed:', JSON.stringify(gptResponse).substring(0, 200));\n}\n\nlet promptData;\nlet fromRAGBranch = false;\ntry {\n  promptData = $('Format Recommendation').first().json;\n  fromRAGBranch = true;\n} catch (e) {\n  promptData = $('Build Prompt').first().json;\n}\n\n// Use fresh RAG match if available, otherwise use cached from session\nconst topMatch = promptData.topMatch || promptData.storedTopMatch || promptData.entities?.storedTopMatch || null;\n\n// === SMART OFFER DETECTION: Scan Ana's actual response ===\n// This OVERRIDES pre-computed expectedOffer when Ana's response contains a specific offer\nfunction detectOfferFromResponse(anaResponse) {\n  const patterns = [\n    // Lead export patterns - highest priority\n    { regex: /env[ií]e tus datos para que te contacten/i, type: 'lead_export' },\n    { regex: /¿quer[ée]s que.*env[ií]e tus datos/i, type: 'lead_export' },\n    { regex: /que te contacten desde/i, type: 'lead_export' },\n    // PDF/informe patterns\n    { regex: /¿te preparo un informe completo/i, type: 'pdf' },\n    { regex: /¿te preparo un PDF/i, type: 'pdf' },\n    // Explanation patterns\n    { regex: /¿quer[ée]s que te (indique|explique|cuente).*?(.+?)\\?/i, type: 'explanation', topicGroup: 2 },\n    { regex: /¿te (ayudo a|guío para) (encontrar|buscar).*?(.+?)\\?/i, type: 'help_finding', topicGroup: 3 },\n    { regex: /IPE|Institución Patrocinadora/i, type: 'explanation', topic: 'IPE' },\n  ];\n\n  for (const p of patterns) {\n    const match = anaResponse.match(p.regex);\n    if (match) {\n      return {\n        type: p.type,\n        topic: p.topic || (p.topicGroup ? match[p.topicGroup]?.trim() : null)\n      };\n    }\n  }\n  return null;\n}\n\nconst smartDetection = detectOfferFromResponse(responseText);\n\n// Use smart detection if found, otherwise fall back to pre-computed expectedOffer\nlet detectedOffer = smartDetection?.type || promptData.expectedOffer || promptData.lastOffer || null;\nlet detectedOfferContext = smartDetection?.topic || promptData.expectedOfferContext || promptData.offerContext || null;\n\nconsole.log('[Merge] Smart detection:', smartDetection);\nconsole.log('[Merge] Final detectedOffer:', detectedOffer, 'Context:', detectedOfferContext);\n\n// FIX: Get intent from input data (which was passed through from Parse & Extract)\nconst inputData = $input.first().json;\n// Build Prompt can override intent (e.g., lead_export → lead_data_collection when data missing)\n// So prefer promptData.intent (from Build Prompt) over inputData.intent (from Parse & Extract pass-through)\nconst intent = promptData.intent || inputData.intent;\nconst phase = inputData.phase || promptData.phase;\nconst entities = inputData.entities || promptData.entities;\nconst phoneId = inputData.phoneId || promptData.phoneId || $('Parse & Extract').first().json.phoneId;\n\nconsole.log('[Merge] Intent:', intent, 'Phase:', phase, 'PhoneId:', phoneId);\n\nreturn {\n  responseText,\n  entities,\n  phase,\n  intent,\n  hasRAGMatch: !!topMatch,\n  topMatch,\n  usedCachedRAG: !fromRAGBranch && !!topMatch,\n  detectedOffer,\n  detectedOfferContext,\n  phoneId\n};"
+      },
+      "typeVersion": 2
+    },
+    {
+      "id": "if-pdf",
+      "name": "PDF Request?",
+      "type": "n8n-nodes-base.if",
+      "position": [
+        2300,
+        300
+      ],
+      "parameters": {
+        "options": {},
+        "conditions": {
+          "options": {
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "pdf-request",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "leftValue": "={{ $json.intent }}",
+              "rightValue": "pdf_request"
+            }
+          ]
+        }
+      },
+      "typeVersion": 2
+    },
+    {
+      "id": "prepare-pdf-data",
+      "name": "Prepare PDF Data",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        2400,
+        200
+      ],
+      "parameters": {
+        "jsCode": "// Prepare data for PDF generation\nconst mergeData = $('Merge Responses').first().json;\nconst entities = mergeData.entities || {};\n\n// PRIORITY: Use stored RAG results from session if available\nconst storedTopMatch = entities.storedTopMatch;\nconst topMatch = mergeData.topMatch || storedTopMatch;\n\nconsole.log('[PDF] Using topMatch:', topMatch ? topMatch.programa : 'none');\nconsole.log('[PDF] topMatch keys:', topMatch ? Object.keys(topMatch) : 'none');\nconsole.log('[PDF] topMatch.requisitos:', topMatch?.requisitos);\nconsole.log('[PDF] topMatch.contacto:', topMatch?.contacto);\n\n// Helper: ensure array, use fallback only if empty/missing\nconst ensureArray = (val, fallback) => {\n  if (Array.isArray(val) && val.length > 0) return val;\n  return fallback;\n};\n\n// Build matches array for PDF with ALL rich fields\nconst matches = [];\nif (topMatch) {\n  const requisitos = ensureArray(topMatch.requisitos, []);\n  const contacto = topMatch.contacto && topMatch.contacto.trim() ? topMatch.contacto : 'ande.org.uy';\n  \n  matches.push({\n    programa: topMatch.programa || topMatch.name || 'Programa de Apoyo',\n    institution: topMatch.institucion || topMatch.institution || 'ANDE',\n    score: topMatch.score > 1 ? Math.round(topMatch.score) : Math.round((topMatch.score || 0.85) * 100),\n    matchScore: topMatch.score > 1 ? Math.round(topMatch.score) : Math.round((topMatch.score || 0.85) * 100),\n    problemMatchCount: entities.problems?.length || 1,\n    objetivos: topMatch.objetivos || topMatch.objetivo || 'Apoyar el desarrollo de PyMEs',\n    beneficios: ensureArray(topMatch.beneficios, ['Financiamiento', 'Asesoramiento']),\n    requisitos: requisitos,\n    condiciones: ensureArray(topMatch.condiciones || topMatch.condicionesPostulante, []),\n    formaPostularse: topMatch.formaPostularse || '',\n    duracion: topMatch.duracion || '',\n    contacto: contacto\n  });\n  console.log('[PDF] Final requisitos:', matches[0].requisitos?.length);\n  console.log('[PDF] Final contacto:', matches[0].contacto);\n  console.log('[PDF] Final condiciones:', matches[0].condiciones?.length);\n} else {\n  console.log('[PDF] No RAG match found, using fallback');\n  const defaultPrograms = {\n    'FINANCIAMIENTO': { programa: 'Fondo de Desarrollo PyME', institution: 'ANDE', objetivos: 'Financiamiento para capital de trabajo', beneficios: ['Tasas preferenciales', 'Plazos flexibles'], requisitos: ['Ser PyME registrada'] },\n    'CAPACITACION': { programa: 'Capacitación Laboral', institution: 'INEFOP', objetivos: 'Formación de recursos humanos', beneficios: ['Cursos gratuitos', 'Certificación'], requisitos: ['Empresa formal'] },\n    'DIGITALIZACION': { programa: 'Transformación Digital PyME', institution: 'ANDE', objetivos: 'Digitalización de procesos', beneficios: ['Asesoramiento tecnológico'], requisitos: ['PyME uruguaya'] },\n    'INNOVACION': { programa: 'Fondo de Innovación', institution: 'ANII', objetivos: 'Impulsar innovación', beneficios: ['Financiamiento no reembolsable'], requisitos: ['Proyecto innovador'] }\n  };\n  const mainProblem = (entities.problems || [])[0] || 'FINANCIAMIENTO';\n  const defaultProg = defaultPrograms[mainProblem] || defaultPrograms['FINANCIAMIENTO'];\n  matches.push({\n    ...defaultProg,\n    score: 75,\n    matchScore: 75,\n    problemMatchCount: entities.problems?.length || 1,\n    condiciones: [],\n    formaPostularse: '',\n    duracion: '',\n    contacto: defaultProg.institution === 'ANDE' ? 'ande.org.uy' : (defaultProg.institution === 'INEFOP' ? 'inefop.gub.uy' : 'anii.org.uy')\n  });\n}\n\nconst company = {\n  Nombre: entities.nombre || 'PyME',\n  Rubro: entities.rubro,\n  Departamento: entities.departamento,\n  Empleados: entities.empleados,\n  'Identified Problems': entities.problems || []\n};\n\nreturn {\n  matches,\n  company,\n  companyName: entities.nombre || 'PyME',\n  usedStoredRAG: !!storedTopMatch && !mergeData.topMatch\n};"
+      },
+      "typeVersion": 2
+    },
+    {
+      "id": "call-pdf",
+      "name": "Generate PDF",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "position": [
+        2600,
+        200
+      ],
+      "parameters": {
+        "options": {},
+        "workflowId": "No1fyY0mdA3kFgr2"
+      },
+      "typeVersion": 1
+    },
+    {
+      "id": "format-pdf-response",
+      "name": "Format PDF Response",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        2800,
+        200
+      ],
+      "parameters": {
+        "jsCode": "const pdfResult = $input.first().json;\nconst pdfData = $('Prepare PDF Data').first().json;\nconst mergeData = $('Merge Responses').first().json;\nconst parseData = $('Parse & Extract').first().json;\nconst entities = mergeData.entities || {};\nconst phoneId = parseData.phoneId;\n\nlet responseText = '';\nlet institution = 'ANDE';\n\nif (pdfResult.success) {\n  const program = pdfData.matches?.[0] || {};\n  const companyName = entities.nombre || 'tu empresa';\n  institution = program.institution || 'ANDE';\n  \n  responseText = `📊 *INFORME DE PROGRAMAS PARA ${companyName.toUpperCase()}*\\n\\n`;\n  responseText += `🎯 *Programa Recomendado:*\\n`;\n  responseText += `${program.programa || 'Programa de Apoyo'} (${institution})\\n\\n`;\n  responseText += `📈 *Match:* ${program.score || 75}%\\n\\n`;\n  \n  // Beneficios\n  responseText += `✅ *Beneficios:*\\n`;\n  (program.beneficios || []).forEach(b => { responseText += `• ${b}\\n`; });\n  \n  // Duración si existe\n  if (program.duracion) {\n    responseText += `\\n⏱️ *Duración:* ${program.duracion}\\n`;\n  }\n  \n  // Condiciones del postulante\n  if (program.condiciones && program.condiciones.length > 0) {\n    responseText += `\\n📋 *Condiciones:*\\n`;\n    program.condiciones.slice(0, 4).forEach(c => { responseText += `• ${c}\\n`; });\n    if (program.condiciones.length > 4) responseText += `• (y ${program.condiciones.length - 4} más)\\n`;\n  }\n  \n  // Requisitos\n  if (program.requisitos && program.requisitos.length > 0) {\n    responseText += `\\n📝 *Requisitos:*\\n`;\n    program.requisitos.forEach(r => { responseText += `• ${r}\\n`; });\n  }\n  \n  // Cómo postularse\n  if (program.formaPostularse && program.formaPostularse !== 'Consultar institución') {\n    responseText += `\\n📌 *Cómo postularse:*\\n${program.formaPostularse}\\n`;\n  }\n  \n  responseText += `\\n📞 *Contacto:* ${program.contacto || 'ande.org.uy'}\\n\\n`;\n  responseText += `¿Querés que envíe tus datos a ${institution} para que te contacten?`;\n  \n  // === FIX #6: UPDATE SESSION WITH lastOffer='lead' AFTER PDF ===\n  // So next confirmation triggers lead_export, not pdf_request again\n  try {\n    await this.helpers.httpRequest({\n      method: 'POST',\n      url: `http://session-api:3001/session/${phoneId}`,\n      headers: { 'Content-Type': 'application/json' },\n      body: { ...entities, lastOffer: 'lead', offerContext: institution, pdfSent: true }\n    });\n    console.log('[PDF] Updated session: lastOffer=lead for next confirmation');\n  } catch (e) {\n    console.error('[PDF] Session update failed:', e.message);\n  }\n} else {\n  responseText = mergeData.responseText + '\\n\\nHubo un problema generando el informe. ¿Querés que lo intente de nuevo?';\n}\n\nreturn { responseText };"
+      },
+      "typeVersion": 2
+    },
+    {
+      "id": "if-lead",
+      "name": "Lead Export?",
+      "type": "n8n-nodes-base.if",
+      "position": [
+        2500,
+        400
+      ],
+      "parameters": {
+        "options": {},
+        "conditions": {
+          "options": {
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "lead-request",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "leftValue": "={{ $json.intent }}",
+              "rightValue": "lead_export"
+            }
+          ]
+        }
+      },
+      "typeVersion": 2
+    },
+    {
+      "id": "prepare-lead-data",
+      "name": "Prepare Lead Data",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        2600,
+        400
+      ],
+      "parameters": {
+        "jsCode": "// Prepare data for lead export\nconst mergeData = $('Merge Responses').first().json;\nconst entities = mergeData.entities || {};\nconst parseData = $('Parse & Extract').first().json;\n\n// PRIORITY: Use stored RAG results from session if available\nconst storedTopMatch = entities.storedTopMatch;\nconst topMatch = mergeData.topMatch || storedTopMatch;\n\nconsole.log('[LEAD] Using topMatch:', topMatch ? topMatch.programa : 'none');\nconsole.log('[LEAD] From stored session:', !!storedTopMatch);\n\n// Determine target institution from match\nconst institution = topMatch?.institucion || 'ANDE';\n\nreturn {\n  whatsappNumber: parseData.from || '',\n  companyName: entities.nombre || 'PyME',\n  razonSocial: entities.razonSocial || null,\n  rut: entities.rut || null,\n  departamento: entities.departamento || null,\n  rubro: entities.rubro || null,\n  empleados: entities.empleados || null,\n  identifiedProblems: entities.problems || [],\n  matchedPrograms: topMatch ? [topMatch.programa || topMatch.name] : [],\n  programScores: topMatch ? [Math.round((topMatch.score || 0.85) * 100)] : [],\n  targetInstitutions: [institution],\n  consentGiven: true,\n  consentMessage: 'Usuario solicitó contacto con institución vía WhatsApp',\n  usedStoredRAG: !!storedTopMatch && !mergeData.topMatch\n};"
+      },
+      "typeVersion": 2
+    },
+    {
+      "id": "call-lead",
+      "name": "Process Lead",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        2800,
+        400
+      ],
+      "parameters": {
+        "jsCode": "// Process lead inline (no sub-workflow needed)\nconst input = $input.first().json;\n\n// Validate required fields\nconst required = ['whatsappNumber', 'companyName'];\nconst missing = required.filter(f => !input[f]);\n\nif (missing.length > 0) {\n  return { success: false, error: 'Missing: ' + missing.join(', ') };\n}\n\nif (!input.consentGiven) {\n  return { success: false, error: 'Consent not provided' };\n}\n\n// Determine Centro PyME\nconst centroPymeMap = {\n  'Montevideo': 'Centro PYME Montevideo - Av. 18 de Julio 1360',\n  'Canelones': 'Centro PYME Canelones - Av. Artigas 1234',\n  'Maldonado': 'Centro PYME Maldonado - Calle 20 esquina 25',\n  'Salto': 'Centro PYME Salto - Calle Uruguay 675'\n};\nconst centroPyme = centroPymeMap[input.departamento] || 'Centro PYME Montevideo';\n\n// Generate lead ID\nconst leadId = 'LEAD-' + Date.now() + '-' + Math.random().toString(36).substring(7).toUpperCase();\nconst institution = (input.targetInstitutions || ['ANDE'])[0];\n\n// Log lead\nconsole.log('[LEAD] ' + leadId + ': ' + input.companyName + ' -> ' + institution);\n\nreturn {\n  success: true,\n  leadId,\n  institution,\n  centroPymeAsignado: centroPyme,\n  companyName: input.companyName,\n  matchedPrograms: input.matchedPrograms || [],\n  sentAt: new Date().toISOString()\n};"
+      },
+      "typeVersion": 2
+    },
+    {
+      "id": "format-lead-response",
+      "name": "Format Lead Response",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        3000,
+        400
+      ],
+      "parameters": {
+        "jsCode": "const leadResult = $input.first().json;\nconst mergeData = $('Merge Responses').first().json;\n\nlet responseText = '';\n\nif (leadResult.success) {\n  const institution = leadResult.institution || 'ANDE';\n  const leadId = leadResult.leadId || '';\n  responseText = `✅ ¡Listo! Envié tu información a ${institution}.\\n\\n` +\n    `📋 Tu número de referencia es: ${leadId}\\n\\n` +\n    `Un asesor te va a contactar pronto para ayudarte con la postulación al programa.\\n\\n` +\n    `¿Hay algo más en lo que te pueda ayudar?`;\n} else {\n  responseText = mergeData.responseText + '\\n\\nHubo un problema enviando tus datos. ¿Querés que lo intente de nuevo?';\n}\n\nreturn { responseText };"
+      },
+      "typeVersion": 2
+    },
+    {
+      "id": "passthrough",
+      "name": "Passthrough",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        2700,
+        500
+      ],
+      "parameters": {
+        "jsCode": "// Passthrough with validation, session update, and conversation logging\nconst mergeData = $('Merge Responses').first().json;\nconst parseData = $('Parse & Extract').first().json;\nlet responseText = 'Lo siento, no pude procesar tu mensaje. ¿Podés intentar de nuevo?';\nif (mergeData && mergeData.responseText && mergeData.responseText.trim() !== '') {\n  responseText = mergeData.responseText;\n} else {\n  console.error('[Passthrough] Empty response detected from Merge Responses');\n}\n\n// === FIX #2: SAVE DETECTED OFFER TO SESSION ===\nconst detectedOffer = mergeData.detectedOffer;\nconst detectedOfferContext = mergeData.detectedOfferContext;\nconst phoneId = mergeData.phoneId || parseData.phoneId;\n\nif (phoneId && detectedOffer) {\n  try {\n    await this.helpers.httpRequest({\n      method: 'POST',\n      url: `http://session-api:3001/session/${phoneId}`,\n      headers: { 'Content-Type': 'application/json' },\n      body: { lastOffer: detectedOffer, offerContext: detectedOfferContext }\n    });\n    console.log('[Passthrough] Updated session: lastOffer=' + detectedOffer);\n  } catch (e) {\n    console.error('[Passthrough] Session update failed:', e.message);\n  }\n}\n\n// === LOG CONVERSATION TO AIRTABLE ===\nconst AIRTABLE_API_KEY = 'REDACTED_AIRTABLE_PAT';\nconst AIRTABLE_BASE_ID = 'appzH0U7PdLfJBmKr';\ntry {\n  await this.helpers.httpRequest({\n    method: 'POST',\n    url: `https://api.airtable.com/v0/${AIRTABLE_BASE_ID}/Conversations`,\n    headers: { \n      'Authorization': `Bearer ${AIRTABLE_API_KEY}`,\n      'Content-Type': 'application/json'\n    },\n    body: {\n      records: [{\n        fields: {\n          Phone: phoneId || '',\n          Messages: 'User: ' + (parseData.body || '') + ' | Ana: ' + responseText.substring(0, 4500),\n          Intent: mergeData.intent || parseData.intent || ''\n        }\n      }]\n    }\n  });\n  console.log('[Passthrough] Logged conversation to Airtable');\n} catch (e) {\n  console.error('[Passthrough] Airtable logging failed:', e.message);\n}\n\nreturn { responseText };"
+      },
+      "typeVersion": 2
+    },
+    {
+      "id": "respond",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "position": [
+        3100,
+        300
+      ],
+      "parameters": {
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/xml"
+              }
+            ]
+          }
+        },
+        "respondWith": "text",
+        "responseBody": "=<?xml version=\"1.0\" encoding=\"UTF-8\"?><Response><Message>{{ $json.responseText }}</Message></Response>"
+      },
+      "typeVersion": 1.1
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Extract Phone ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Phone ID": {
+      "main": [
+        [
+          {
+            "node": "Load Session",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Session": {
+      "main": [
+        [
+          {
+            "node": "Parse & Extract",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse & Extract": {
+      "main": [
+        [
+          {
+            "node": "Save Session",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Session": {
+      "main": [
+        [
+          {
+            "node": "Build Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Prompt": {
+      "main": [
+        [
+          {
+            "node": "Ready for RAG?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ready for RAG?": {
+      "main": [
+        [
+          {
+            "node": "Prepare RAG Input",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "GPT",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare RAG Input": {
+      "main": [
+        [
+          {
+            "node": "Call RAG Match",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call RAG Match": {
+      "main": [
+        [
+          {
+            "node": "Format Recommendation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Recommendation": {
+      "main": [
+        [
+          {
+            "node": "Save RAG to Session",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save RAG to Session": {
+      "main": [
+        [
+          {
+            "node": "Save to Airtable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save to Airtable": {
+      "main": [
+        [
+          {
+            "node": "GPT with RAG",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GPT with RAG": {
+      "main": [
+        [
+          {
+            "node": "Merge Responses",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GPT": {
+      "main": [
+        [
+          {
+            "node": "Save Company (No RAG)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Company (No RAG)": {
+      "main": [
+        [
+          {
+            "node": "Merge Responses",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Responses": {
+      "main": [
+        [
+          {
+            "node": "PDF Request?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PDF Request?": {
+      "main": [
+        [
+          {
+            "node": "Prepare PDF Data",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Lead Export?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare PDF Data": {
+      "main": [
+        [
+          {
+            "node": "Generate PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate PDF": {
+      "main": [
+        [
+          {
+            "node": "Format PDF Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format PDF Response": {
+      "main": [
+        [
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lead Export?": {
+      "main": [
+        [
+          {
+            "node": "Prepare Lead Data",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Passthrough",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Lead Data": {
+      "main": [
+        [
+          {
+            "node": "Process Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Lead": {
+      "main": [
+        [
+          {
+            "node": "Format Lead Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Lead Response": {
+      "main": [
+        [
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Passthrough": {
+      "main": [
+        [
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
   }
-]
+}

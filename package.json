@@ -13,7 +13,15 @@
     "dev:stop": "docker-compose down",
     "dev:logs": "docker-compose logs -f n8n",
     "typecheck": "tsc --noEmit",
-    "lint": "echo 'Add eslint if needed'"
+    "lint": "echo 'Add eslint if needed'",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:unit": "vitest run tests/unit",
+    "test:edge": "vitest run tests/edge-cases",
+    "test:fast": "vitest run tests/unit tests/edge-cases",
+    "test:integration": "vitest run tests/integration",
+    "test:record": "VCR_MODE=record vitest run",
+    "test:coverage": "vitest run --coverage"
   },
   "keywords": [
     "chatbot",
@@ -39,9 +47,12 @@
   },
   "devDependencies": {
     "@types/node": "^20.17.0",
+    "@vitest/coverage-v8": "^3.0.0",
+    "nock": "^14.0.0",
     "pdf-parse": "^2.4.5",
     "tsx": "^4.19.0",
-    "typescript": "^5.6.0"
+    "typescript": "^5.6.0",
+    "vitest": "^3.0.0"
   },
   "engines": {
     "node": ">=20.0.0"
