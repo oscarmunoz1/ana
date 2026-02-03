@@ -1,4 +1,4 @@
-// Session API with improved reliability and error handling
+// Session API with improved reliability, TTL cleanup, and greeting reset
 const http = require('http');
 const { Client } = require('pg');
 const url = require('url');
@@ -6,6 +6,8 @@ const url = require('url');
 const PORT = process.env.SESSION_API_PORT || 3001;
 const MAX_BODY_SIZE = 1024 * 1024; // 1MB limit
 const QUERY_TIMEOUT_MS = 10000; // 10 second query timeout
+const SESSION_TTL_HOURS = 24; // Delete sessions older than 24 hours
+const CLEANUP_INTERVAL_MS = 60 * 60 * 1000; // Run cleanup every hour
 
 const dbConfig = {
   host: process.env.DB_POSTGRESDB_HOST || 'localhost',
@@ -39,6 +41,21 @@ async function saveSession(phoneId, sessionData) {
   const client = new Client(dbConfig);
   try {
     await client.connect();
+
+    // Session reset: when _resetSession flag is set, REPLACE entire session
+    if (sessionData._resetSession) {
+      delete sessionData._resetSession; // Don't persist the flag
+      console.log('[SESSION-API] Session RESET for', phoneId);
+      await client.query(
+        `INSERT INTO ana_sessions (phone_id, session_data, updated_at)
+         VALUES ($1, '{"phase":"greeting"}'::jsonb, NOW())
+         ON CONFLICT (phone_id)
+         DO UPDATE SET session_data = '{"phase":"greeting"}'::jsonb, updated_at = NOW()`,
+        [phoneId]
+      );
+      return { success: true, reset: true };
+    }
+
     // MERGE new data with existing data using JSONB || operator
     await client.query(
       `INSERT INTO ana_sessions (phone_id, session_data, updated_at)
@@ -51,6 +68,25 @@ async function saveSession(phoneId, sessionData) {
   } catch (e) {
     console.error('[SESSION-API] DB Error:', e.message);
     throw e;
+  } finally {
+    await client.end();
+  }
+}
+
+// TTL cleanup: delete sessions older than SESSION_TTL_HOURS
+async function cleanupStaleSessions() {
+  const client = new Client(dbConfig);
+  try {
+    await client.connect();
+    const result = await client.query(
+      "DELETE FROM ana_sessions WHERE updated_at < NOW() - INTERVAL '1 hour' * $1",
+      [SESSION_TTL_HOURS]
+    );
+    if (result.rowCount > 0) {
+      console.log(`[SESSION-API] TTL cleanup: deleted ${result.rowCount} stale session(s)`);
+    }
+  } catch (e) {
+    console.error('[SESSION-API] TTL cleanup error:', e.message);
   } finally {
     await client.end();
   }
@@ -153,4 +189,7 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, () => {
   console.log(`Session API running on port ${PORT}`);
+  // Run TTL cleanup once at startup, then every hour
+  cleanupStaleSessions();
+  setInterval(cleanupStaleSessions, CLEANUP_INTERVAL_MS);
 });

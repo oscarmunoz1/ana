@@ -61,6 +61,9 @@ services:
       GENERIC_TIMEZONE: America/Montevideo
       TZ: America/Montevideo
 
+      # Allow env var access in Code nodes via $env
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+
       # Node.js Settings
       NODE_ENV: production
       EXECUTIONS_DATA_PRUNE: "true"
