@@ -384,4 +384,59 @@ export async function getIndexStats(): Promise<{
   };
 }
 
+// ===========================================
+// Documentation Search (docs namespace)
+// ===========================================
+
+export interface DocChunk {
+  text: string;
+  score: number;
+  sectionTitle: string;
+  programa: string;
+  institution: string;
+  pageNumber: number;
+}
+
+export interface DocQueryResult {
+  chunks: DocChunk[];
+}
+
+/**
+ * Query documentation chunks from the "docs" namespace
+ * Used for procedural questions about recommended programs
+ */
+export async function queryDocs(
+  query: string,
+  options?: {
+    topK?: number;
+    institution?: string;
+    programa?: string;
+  }
+): Promise<DocQueryResult> {
+  const embedding = await createEmbedding(query);
+  const docsIndex = index.namespace('docs');
+
+  const filter: Record<string, unknown> = {};
+  if (options?.institution) filter.institution = options.institution;
+  if (options?.programa) filter.programa = options.programa;
+
+  const result = await docsIndex.query({
+    vector: embedding,
+    topK: options?.topK ?? 3,
+    includeMetadata: true,
+    filter: Object.keys(filter).length > 0 ? filter : undefined,
+  });
+
+  return {
+    chunks: result.matches?.map(m => ({
+      text: (m.metadata?.text as string) ?? '',
+      score: m.score ?? 0,
+      sectionTitle: (m.metadata?.sectionTitle as string) ?? '',
+      programa: (m.metadata?.programa as string) ?? '',
+      institution: (m.metadata?.institution as string) ?? '',
+      pageNumber: (m.metadata?.pageNumber as number) ?? 0,
+    })) ?? [],
+  };
+}
+
 export { pinecone, index };
