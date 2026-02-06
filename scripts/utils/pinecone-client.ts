@@ -4,8 +4,21 @@
  */
 
 import { Pinecone } from '@pinecone-database/pinecone';
+import OpenAI from 'openai';
 import { createEmbedding } from './openai-client.js';
 import type { Institution, ProblemCategory, BillingRange } from './airtable-client.js';
+import * as fs from 'fs';
+import * as path from 'path';
+
+// Separate OpenAI client for LLM user example generation
+// Uses base gpt-4o-mini (not fine-tuned) for reliable JSON mode
+const openaiForExamples = new OpenAI({
+  apiKey: process.env.OPENAI_API_KEY,
+});
+
+// Cache file for LLM-generated user examples (avoids regenerating on every sync)
+const CACHE_DIR = path.join(process.cwd(), '.cache');
+const USER_EXAMPLES_CACHE_FILE = path.join(CACHE_DIR, 'user-examples-cache.json');
 
 // Environment validation
 const PINECONE_API_KEY = process.env.PINECONE_API_KEY;
@@ -69,13 +82,179 @@ export interface QueryResult {
 }
 
 // ===========================================
+// LLM-Based User Example Generation (Scalable)
+// ===========================================
+
+interface UserExamplesCache {
+  version: number;
+  programs: Record<string, {
+    examples: string[];
+    generatedAt: string;
+    programHash: string;  // Hash of program data to detect changes
+  }>;
+}
+
+/**
+ * Simple hash function to detect program changes
+ */
+function hashProgram(program: ProgramVector): string {
+  const data = `${program.programa}|${program.objetivos}|${(program.beneficios || []).join(',')}`;
+  let hash = 0;
+  for (let i = 0; i < data.length; i++) {
+    const char = data.charCodeAt(i);
+    hash = ((hash << 5) - hash) + char;
+    hash = hash & hash;
+  }
+  return hash.toString(16);
+}
+
+/**
+ * Load cached user examples from disk
+ */
+function loadExamplesCache(): UserExamplesCache {
+  try {
+    if (fs.existsSync(USER_EXAMPLES_CACHE_FILE)) {
+      const data = fs.readFileSync(USER_EXAMPLES_CACHE_FILE, 'utf-8');
+      return JSON.parse(data);
+    }
+  } catch (e) {
+    console.warn('⚠️ Could not load user examples cache, will regenerate');
+  }
+  return { version: 1, programs: {} };
+}
+
+/**
+ * Save user examples cache to disk
+ */
+function saveExamplesCache(cache: UserExamplesCache): void {
+  try {
+    if (!fs.existsSync(CACHE_DIR)) {
+      fs.mkdirSync(CACHE_DIR, { recursive: true });
+    }
+    fs.writeFileSync(USER_EXAMPLES_CACHE_FILE, JSON.stringify(cache, null, 2));
+  } catch (e) {
+    console.warn('⚠️ Could not save user examples cache');
+  }
+}
+
+/**
+ * Generate user-language examples for a program using GPT-4o-mini.
+ * This is the scalable approach - works for any new program automatically.
+ *
+ * @param program - The program to generate examples for
+ * @param forceRegenerate - If true, ignores cache and regenerates
+ * @returns Array of user phrases that would match this program
+ */
+async function generateUserExamplesWithLLM(
+  program: ProgramVector,
+  forceRegenerate: boolean = false
+): Promise<string[]> {
+  const cache = loadExamplesCache();
+  const programHash = hashProgram(program);
+  const cached = cache.programs[program.programa];
+
+  // Return cached if valid and not forcing regeneration
+  if (!forceRegenerate && cached && cached.programHash === programHash) {
+    return cached.examples;
+  }
+
+  console.log(`  🤖 Generating user examples for: ${program.programa}`);
+
+  try {
+    // Use base gpt-4o-mini (not fine-tuned) for reliable JSON mode
+    const completion = await openaiForExamples.chat.completions.create({
+      model: 'gpt-4o-mini',
+      temperature: 0.8,
+      max_tokens: 500,
+      response_format: { type: 'json_object' },
+      messages: [
+        {
+          role: 'system',
+          content: `Sos un experto en PyMEs uruguayas. Tu tarea es generar frases REALISTAS que un empresario uruguayo diría cuando necesita este tipo de programa.
+
+REGLAS:
+1. Usá lenguaje COLOQUIAL uruguayo (vos, "plata", "gurises", "ta", etc.)
+2. Incluí variaciones: formal e informal
+3. Incluí el PROBLEMA que el usuario tiene, no el nombre del programa
+4. Las frases deben ser cortas (5-15 palabras)
+5. Genera EXACTAMENTE 12 frases distintas
+6. NO menciones el nombre del programa ni la institución
+
+Respondé con JSON: {"examples": ["frase 1", "frase 2", ...]}`
+        },
+        {
+          role: 'user',
+          content: `Programa: ${program.programa}
+Institución: ${program.institution || 'ANDE'}
+Objetivos: ${program.objetivos}
+Beneficios: ${(program.beneficios || []).slice(0, 5).join('. ')}
+Problemas que resuelve: ${(program.targetProblems || []).join(', ') || 'general'}`
+        }
+      ]
+    });
+
+    const response = completion.choices[0]?.message?.content || '{}';
+
+    // Parse the response
+    let examples: string[];
+    try {
+      const parsed = JSON.parse(response);
+      examples = Array.isArray(parsed) ? parsed : parsed.examples || parsed.phrases || [];
+    } catch {
+      // If JSON parsing fails, try to extract array from response
+      const match = response.match(/\[[\s\S]*\]/);
+      examples = match ? JSON.parse(match[0]) : [];
+    }
+
+    // Validate and clean examples
+    examples = examples
+      .filter((e): e is string => typeof e === 'string' && e.length > 3)
+      .slice(0, 12);
+
+    if (examples.length === 0) {
+      console.warn(`  ⚠️ No examples generated for ${program.programa}, using fallback`);
+      return [];
+    }
+
+    // Cache the result
+    cache.programs[program.programa] = {
+      examples,
+      generatedAt: new Date().toISOString(),
+      programHash
+    };
+    saveExamplesCache(cache);
+
+    console.log(`  ✅ Generated ${examples.length} examples for ${program.programa}`);
+    return examples;
+
+  } catch (error) {
+    console.error(`  ❌ Failed to generate examples for ${program.programa}:`, error);
+    return [];
+  }
+}
+
+/**
+ * Clear the user examples cache (useful for forcing regeneration)
+ */
+export function clearUserExamplesCache(): void {
+  try {
+    if (fs.existsSync(USER_EXAMPLES_CACHE_FILE)) {
+      fs.unlinkSync(USER_EXAMPLES_CACHE_FILE);
+      console.log('🗑️ Cleared user examples cache');
+    }
+  } catch (e) {
+    console.warn('⚠️ Could not clear user examples cache');
+  }
+}
+
+// ===========================================
 // User Language Enrichment (Expert Practice)
 // ===========================================
 
 /**
  * Maps problem categories to user-language examples.
- * These are realistic phrases users might type when they have this need.
- * This enables semantic search to match user vocabulary, not just official terminology.
+ * These are GENERIC examples that apply to any program with this problem type.
+ * Used as a base layer - LLM generates program-specific examples on top.
  *
  * BEST PRACTICE: Enrich vectors at ingestion time, not query augmentation.
  * Reference: "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks" (Lewis et al.)
@@ -134,87 +313,22 @@ const PROBLEM_USER_EXAMPLES: Record<string, string[]> = {
 };
 
 /**
- * Program-specific user examples for niche programs.
- * These capture unique vocabulary that doesn't fit general categories.
- * CRITICAL: These examples should be DISTINCTIVE to avoid cross-program confusion.
- */
-const PROGRAM_SPECIFIC_EXAMPLES: Record<string, string[]> = {
-  'Semilla ANDE 2025': [
-    // Financing focus - early stage companies needing capital
-    'necesito plata para comprar máquinas', 'financiamiento para equipamiento',
-    'comprar maquinaria', 'invertir en activos', 'capital de trabajo',
-    'emprendimiento temprano', 'recién arrancando', 'startup pequeña',
-    'empresa nueva necesita dinero', 'primer financiamiento de mi empresa',
-    'subsidio para empresa joven', 'apoyo para microempresa'
-  ],
-  'Validación de Ideas de Negocio (VIN)': [
-    // PRE-business, idea validation - NOT financing an existing company
-    'tengo una idea', 'todavía no tengo empresa', 'es solo una idea',
-    'queremos validar', 'no sé si es viable', 'antes de arrancar',
-    'no sé si da', 'ver si funciona', 'testear el mercado',
-    'idea de negocio', 'pre-empresa', 'quiero emprender',
-    'no arranqué todavía', 'somos un grupo con una idea'
-  ],
-  'Oportunidades Circulares': [
-    // Circular economy, sustainability, waste valorization
-    'suero del queso que tiramos', 'residuos orgánicos', 'desperdicios',
-    'subproductos', 'economía circular', 'sustentable', 'sostenible',
-    'aprovechar lo que tiramos', 'reutilizar materiales', 'bioeconomía',
-    'reducir residuos', 'valorizar desechos', 'producción más limpia'
-  ],
-  'Asistencia Técnica RUNAEV': [
-    // Must be already registered in RUNAEV
-    'RUNAEV', 'estamos en el RUNAEV', 'ya estamos registrados',
-    'inscrito en RUNAEV', 'tenemos RUNAEV', 'registro RUNAEV',
-    'emprendimiento innovador registrado'
-  ],
-  'Implementación de la Innovación': [
-    // Large established companies implementing innovation projects
-    'implementar proyecto innovador', 'ya tenemos el desarrollo',
-    'blockchain para trazabilidad', 'sistema de trazabilidad',
-    'llevar a producción', 'escalar tecnología', 'sistema nuevo',
-    'exportar a Europa', 'mercados internacionales', 'comercio exterior',
-    'empresa consolidada quiere innovar', 'proyecto de innovación grande'
-  ],
-  'APOYO A EMPRENDIMIENTOS INNOVADORES': [
-    // Tech startups, innovative early-stage companies
-    'startup tecnológica', 'emprendimiento tech', 'app', 'software',
-    'sensor IoT', 'agritech', 'fintech', 'startup de tecnología',
-    'desarrollo de software', 'aplicación móvil', 'plataforma digital'
-  ],
-  'Apoyos a Empresas': [
-    // INEFOP training programs
-    'INEFOP', 'capacitación para empleados', 'formación laboral',
-    'cursos para mi equipo', 'entrenar a los gurises',
-    'capacitar en manipulación de alimentos', 'mejorar habilidades',
-    'formación profesional', 'subsidio para cursos empresa'
-  ],
-  'Kits Digitales': [
-    // Small digitalization - basic online presence
-    'digitalizar mi negocio pequeño', 'presencia online', 'e-commerce básico',
-    'tienda virtual', 'redes sociales para mi negocio', 'marketing digital',
-    'página web', 'vender por internet', 'mi primera tienda online'
-  ],
-  'Fondo Orestes Fiandra': [
-    // BROU financing for innovation
-    'financiamiento BROU', 'préstamo para innovar', 'crédito innovación',
-    'fondo de innovación', 'Orestes Fiandra', 'BROU ANII'
-  ],
-  'Herramientas para la innovación': [
-    // ANII tools for innovation
-    'herramientas innovación', 'consultoría técnica ANII',
-    'asistencia técnica para innovar', 'mejora de procesos productivos'
-  ]
-};
-
-/**
  * Generate user-language enrichment text for a program.
- * This is appended to searchableText to improve semantic matching.
+ * Uses a two-layer approach:
+ * 1. Generic problem-based examples (from PROBLEM_USER_EXAMPLES - free, instant)
+ * 2. Program-specific examples (from LLM - scalable, cached)
+ *
+ * @param program - The program to enrich
+ * @param useLLM - Whether to use LLM for program-specific examples (default: true)
+ * @returns Enrichment text to append to searchableText
  */
-function generateUserLanguageEnrichment(program: ProgramVector): string {
+async function generateUserLanguageEnrichment(
+  program: ProgramVector,
+  useLLM: boolean = true
+): Promise<string> {
   const enrichmentParts: string[] = [];
 
-  // Add examples based on targetProblems
+  // Layer 1: Generic problem-based examples (free, instant)
   if (program.targetProblems?.length) {
     const problemExamples: string[] = [];
     for (const problem of program.targetProblems) {
@@ -229,10 +343,12 @@ function generateUserLanguageEnrichment(program: ProgramVector): string {
     }
   }
 
-  // Add program-specific examples
-  const programExamples = PROGRAM_SPECIFIC_EXAMPLES[program.programa];
-  if (programExamples) {
-    enrichmentParts.push(`Common user phrases: ${programExamples.join(', ')}`);
+  // Layer 2: LLM-generated program-specific examples (scalable, cached)
+  if (useLLM) {
+    const llmExamples = await generateUserExamplesWithLLM(program);
+    if (llmExamples.length > 0) {
+      enrichmentParts.push(`Common user phrases: ${llmExamples.join(', ')}`);
+    }
   }
 
   return enrichmentParts.join('\n');
@@ -248,8 +364,11 @@ function generateUserLanguageEnrichment(program: ProgramVector): string {
  *
  * EXPERT PRACTICE: Combines official terminology with user-language examples
  * to enable semantic search to match both bureaucratic and natural language.
+ *
+ * @param program - The program to create searchable text for
+ * @param useLLM - Whether to use LLM for program-specific examples (default: true)
  */
-function createSearchableText(program: ProgramVector): string {
+async function createSearchableText(program: ProgramVector, useLLM: boolean = true): Promise<string> {
   const parts = [
     `Institution: ${program.institution || 'ANDE'}`,
     `Program: ${program.programa}`,
@@ -316,7 +435,7 @@ function createSearchableText(program: ProgramVector): string {
   }
 
   // Add user-language enrichment for better semantic matching
-  const userEnrichment = generateUserLanguageEnrichment(program);
+  const userEnrichment = await generateUserLanguageEnrichment(program, useLLM);
   if (userEnrichment) {
     parts.push('');  // Empty line separator
     parts.push('--- User Language Examples ---');
@@ -332,9 +451,11 @@ function createSearchableText(program: ProgramVector): string {
 
 /**
  * Upsert a program into the vector database
+ * @param program - The program to upsert
+ * @param useLLM - Whether to use LLM for generating user examples (default: true)
  */
-export async function upsertProgram(program: ProgramVector): Promise<void> {
-  const searchableText = createSearchableText(program);
+export async function upsertProgram(program: ProgramVector, useLLM: boolean = true): Promise<void> {
+  const searchableText = await createSearchableText(program, useLLM);
   const embedding = await createEmbedding(searchableText);
 
   const institution = program.institution || 'ANDE';
@@ -380,18 +501,21 @@ export async function upsertProgram(program: ProgramVector): Promise<void> {
 
 /**
  * Upsert multiple programs in batch
+ * @param programs - The programs to upsert
+ * @param useLLM - Whether to use LLM for generating user examples (default: true)
  */
-export async function upsertProgramsBatch(programs: ProgramVector[]): Promise<void> {
+export async function upsertProgramsBatch(programs: ProgramVector[], useLLM: boolean = true): Promise<void> {
   // Process in batches of 100 (Pinecone limit)
   const batchSize = 100;
 
   for (let i = 0; i < programs.length; i += batchSize) {
     const batch = programs.slice(i, i + batchSize);
 
-    // Generate embeddings in parallel
+    // Generate searchable text (with LLM examples) and embeddings
+    // Note: LLM calls are cached, so this is efficient after first run
     const vectors = await Promise.all(
       batch.map(async (program) => {
-        const searchableText = createSearchableText(program);
+        const searchableText = await createSearchableText(program, useLLM);
         const embedding = await createEmbedding(searchableText);
 
         return {
