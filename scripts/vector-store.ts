@@ -36,13 +36,29 @@ export async function syncFromAirtable(): Promise<void> {
     return;
   }
 
-  // Convert to vector format
+  // Convert to vector format (include ALL fields for proper enrichment and scoring)
   const vectorPrograms: ProgramVector[] = programs.map((p: Program) => ({
     id: p.id,
+    institution: p.institution,
     programa: p.programa,
     objetivos: p.objetivos,
     beneficios: p.beneficios,
     condiciones: p.condicionesPostulante,
+    targetProblems: p.targetProblems || [],
+    targetBillingRange: p.targetBillingRange,
+    departamentos: p.departamentos,
+    rubros: p.rubros,
+    contrapartida: p.contrapartida,
+    aporteEquipoDedicacion: p.aporteEquipoDedicacion,
+    gastosReconocidos: p.gastosReconocidos,
+    gastosExcluidos: p.gastosExcluidos,
+    negociosExcluidos: p.negociosExcluidos,
+    cronogramaDesembolsos: p.cronogramaDesembolsos,
+    videoPitch: p.videoPitch,
+    criteriosEvaluacion: p.criteriosEvaluacion,
+    pagoIPE: p.pagoIPE,
+    etapasProyecto: p.etapasProyecto,
+    plazosEjecucion: p.plazosEjecucion,
   }));
 
   console.log('📤 Upserting to Pinecone...');

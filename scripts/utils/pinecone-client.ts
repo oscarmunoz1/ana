@@ -69,12 +69,185 @@ export interface QueryResult {
 }
 
 // ===========================================
+// User Language Enrichment (Expert Practice)
+// ===========================================
+
+/**
+ * Maps problem categories to user-language examples.
+ * These are realistic phrases users might type when they have this need.
+ * This enables semantic search to match user vocabulary, not just official terminology.
+ *
+ * BEST PRACTICE: Enrich vectors at ingestion time, not query augmentation.
+ * Reference: "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks" (Lewis et al.)
+ */
+const PROBLEM_USER_EXAMPLES: Record<string, string[]> = {
+  'FINANCIAMIENTO': [
+    'necesito plata', 'preciso financiamiento', 'busco capital', 'quiero un préstamo',
+    'necesito fondos para invertir', 'quiero comprar maquinaria', 'necesito equipamiento',
+    'busco subsidio', 'quiero ayuda económica', 'necesito dinero para crecer',
+    'no tengo capital', 'quiero expandir pero no tengo plata'
+  ],
+  'CAPACITACION': [
+    'quiero capacitar', 'necesito entrenar al personal', 'mis empleados necesitan cursos',
+    'formación para trabajadores', 'necesito que aprendan', 'cursos para mi equipo',
+    'capacitación en manipulación de alimentos', 'entrenar a los gurises',
+    'mejorar las habilidades del equipo', 'educación para empleados'
+  ],
+  'INNOVACION': [
+    'quiero innovar', 'necesito tecnología nueva', 'implementar blockchain',
+    'sistema de trazabilidad', 'proyecto innovador', 'I+D', 'investigación y desarrollo',
+    'nueva tecnología', 'digitalizar mi negocio', 'automatizar procesos',
+    'modernizar la empresa', 'implementar software', 'solución tecnológica'
+  ],
+  'EXPORTACION': [
+    'quiero exportar', 'vender al exterior', 'mercado internacional',
+    'exportar a Europa', 'exportar a Brasil', 'exportar a Argentina',
+    'comercio exterior', 'expandir internacionalmente', 'abrir mercados',
+    'vender afuera', 'clientes en el extranjero'
+  ],
+  'SOSTENIBILIDAD': [
+    'ser más sustentable', 'economía circular', 'aprovechar residuos',
+    'reducir desperdicios', 'energía renovable', 'huella de carbono',
+    'medio ambiente', 'reciclaje', 'reutilizar materiales',
+    'producción limpia', 'eficiencia energética', 'bioeconomía'
+  ],
+  'HABILITACION': [
+    'necesito habilitación', 'registro sanitario', 'bromatología',
+    'certificación', 'habilitar el local', 'permisos', 'normativas',
+    'requisitos legales', 'documentación', 'estar en regla'
+  ],
+  'EXPANSION': [
+    'quiero crecer', 'expandir el negocio', 'abrir otra sucursal',
+    'contratar más gente', 'aumentar producción', 'escalar',
+    'llegar a más clientes', 'mercado más grande', 'crecer la empresa'
+  ],
+  'VALIDACION': [
+    'validar mi idea', 'no sé si da', 'es viable', 'tengo una idea',
+    'quiero emprender', 'antes de invertir', 'testear el mercado',
+    'ver si funciona', 'es una idea que tenemos', 'todavía no arranqué'
+  ],
+  'ASISTENCIA_TECNICA': [
+    'necesito asesoramiento', 'ayuda técnica', 'consultoría',
+    'mejorar procesos', 'optimizar', 'no sé cómo hacerlo',
+    'necesito un experto', 'orientación', 'acompañamiento'
+  ]
+};
+
+/**
+ * Program-specific user examples for niche programs.
+ * These capture unique vocabulary that doesn't fit general categories.
+ * CRITICAL: These examples should be DISTINCTIVE to avoid cross-program confusion.
+ */
+const PROGRAM_SPECIFIC_EXAMPLES: Record<string, string[]> = {
+  'Semilla ANDE 2025': [
+    // Financing focus - early stage companies needing capital
+    'necesito plata para comprar máquinas', 'financiamiento para equipamiento',
+    'comprar maquinaria', 'invertir en activos', 'capital de trabajo',
+    'emprendimiento temprano', 'recién arrancando', 'startup pequeña',
+    'empresa nueva necesita dinero', 'primer financiamiento de mi empresa',
+    'subsidio para empresa joven', 'apoyo para microempresa'
+  ],
+  'Validación de Ideas de Negocio (VIN)': [
+    // PRE-business, idea validation - NOT financing an existing company
+    'tengo una idea', 'todavía no tengo empresa', 'es solo una idea',
+    'queremos validar', 'no sé si es viable', 'antes de arrancar',
+    'no sé si da', 'ver si funciona', 'testear el mercado',
+    'idea de negocio', 'pre-empresa', 'quiero emprender',
+    'no arranqué todavía', 'somos un grupo con una idea'
+  ],
+  'Oportunidades Circulares': [
+    // Circular economy, sustainability, waste valorization
+    'suero del queso que tiramos', 'residuos orgánicos', 'desperdicios',
+    'subproductos', 'economía circular', 'sustentable', 'sostenible',
+    'aprovechar lo que tiramos', 'reutilizar materiales', 'bioeconomía',
+    'reducir residuos', 'valorizar desechos', 'producción más limpia'
+  ],
+  'Asistencia Técnica RUNAEV': [
+    // Must be already registered in RUNAEV
+    'RUNAEV', 'estamos en el RUNAEV', 'ya estamos registrados',
+    'inscrito en RUNAEV', 'tenemos RUNAEV', 'registro RUNAEV',
+    'emprendimiento innovador registrado'
+  ],
+  'Implementación de la Innovación': [
+    // Large established companies implementing innovation projects
+    'implementar proyecto innovador', 'ya tenemos el desarrollo',
+    'blockchain para trazabilidad', 'sistema de trazabilidad',
+    'llevar a producción', 'escalar tecnología', 'sistema nuevo',
+    'exportar a Europa', 'mercados internacionales', 'comercio exterior',
+    'empresa consolidada quiere innovar', 'proyecto de innovación grande'
+  ],
+  'APOYO A EMPRENDIMIENTOS INNOVADORES': [
+    // Tech startups, innovative early-stage companies
+    'startup tecnológica', 'emprendimiento tech', 'app', 'software',
+    'sensor IoT', 'agritech', 'fintech', 'startup de tecnología',
+    'desarrollo de software', 'aplicación móvil', 'plataforma digital'
+  ],
+  'Apoyos a Empresas': [
+    // INEFOP training programs
+    'INEFOP', 'capacitación para empleados', 'formación laboral',
+    'cursos para mi equipo', 'entrenar a los gurises',
+    'capacitar en manipulación de alimentos', 'mejorar habilidades',
+    'formación profesional', 'subsidio para cursos empresa'
+  ],
+  'Kits Digitales': [
+    // Small digitalization - basic online presence
+    'digitalizar mi negocio pequeño', 'presencia online', 'e-commerce básico',
+    'tienda virtual', 'redes sociales para mi negocio', 'marketing digital',
+    'página web', 'vender por internet', 'mi primera tienda online'
+  ],
+  'Fondo Orestes Fiandra': [
+    // BROU financing for innovation
+    'financiamiento BROU', 'préstamo para innovar', 'crédito innovación',
+    'fondo de innovación', 'Orestes Fiandra', 'BROU ANII'
+  ],
+  'Herramientas para la innovación': [
+    // ANII tools for innovation
+    'herramientas innovación', 'consultoría técnica ANII',
+    'asistencia técnica para innovar', 'mejora de procesos productivos'
+  ]
+};
+
+/**
+ * Generate user-language enrichment text for a program.
+ * This is appended to searchableText to improve semantic matching.
+ */
+function generateUserLanguageEnrichment(program: ProgramVector): string {
+  const enrichmentParts: string[] = [];
+
+  // Add examples based on targetProblems
+  if (program.targetProblems?.length) {
+    const problemExamples: string[] = [];
+    for (const problem of program.targetProblems) {
+      const examples = PROBLEM_USER_EXAMPLES[problem];
+      if (examples) {
+        // Take first 5 examples to avoid token bloat
+        problemExamples.push(...examples.slice(0, 5));
+      }
+    }
+    if (problemExamples.length > 0) {
+      enrichmentParts.push(`User needs examples: ${problemExamples.join(', ')}`);
+    }
+  }
+
+  // Add program-specific examples
+  const programExamples = PROGRAM_SPECIFIC_EXAMPLES[program.programa];
+  if (programExamples) {
+    enrichmentParts.push(`Common user phrases: ${programExamples.join(', ')}`);
+  }
+
+  return enrichmentParts.join('\n');
+}
+
+// ===========================================
 // Helper Functions
 // ===========================================
 
 /**
  * Create a searchable text representation of a program
  * This text is used for embedding generation
+ *
+ * EXPERT PRACTICE: Combines official terminology with user-language examples
+ * to enable semantic search to match both bureaucratic and natural language.
  */
 function createSearchableText(program: ProgramVector): string {
   const parts = [
@@ -140,6 +313,14 @@ function createSearchableText(program: ProgramVector): string {
 
   if (program.plazosEjecucion) {
     parts.push(`Plazos ejecución: ${program.plazosEjecucion}`);
+  }
+
+  // Add user-language enrichment for better semantic matching
+  const userEnrichment = generateUserLanguageEnrichment(program);
+  if (userEnrichment) {
+    parts.push('');  // Empty line separator
+    parts.push('--- User Language Examples ---');
+    parts.push(userEnrichment);
   }
 
   return parts.join('\n');
