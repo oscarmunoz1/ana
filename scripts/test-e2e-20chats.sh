@@ -464,9 +464,9 @@ send_msg "$PHONE" "elclavo@gmail.com" "email"
 
 verify "3. Ana confirma envío de datos con resumen"
 verify "4. Session tiene: razonSocial, rut, email"
-check_session "9899E2E011" "razonSocial"
-check_session "9899E2E011" "rut"
-check_session "9899E2E011" "email"
+check_session "$PHONE" "razonSocial"
+check_session "$PHONE" "rut"
+check_session "$PHONE" "email"
 log ""
 fi
 
@@ -772,9 +772,9 @@ send_msg "$PHONE" "Miel del Campo es la razón social, rut 210987654321 y el mai
 
 verify "8. Ana confirma envío de datos"
 verify "9. RUT, razón social y email almacenados en session"
-check_session "9899E2E020" "razonSocial"
-check_session "9899E2E020" "rut"
-check_session "9899E2E020" "email"
+check_session "$PHONE" "razonSocial"
+check_session "$PHONE" "rut"
+check_session "$PHONE" "email"
 log ""
 fi
 
