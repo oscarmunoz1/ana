@@ -15,8 +15,8 @@ Ana es una asistente virtual por WhatsApp que ayuda a PyMEs uruguayas a encontra
 |-------------|--------------------|---------------------------------|
 | **ANDE** | 6 programas | 13 documentos |
 | **ANII** | 5 programas | 10 documentos |
-| **INEFOP** | 1 programa | 1 documento |
-| **Total** | **12 programas** | **25 documentos oficiales** |
+| **INEFOP** | 3 programas | 3 documentos |
+| **Total** | **14 programas** | **27 documentos oficiales** |
 
 ### Que informacion tiene Ana de cada programa
 
@@ -172,6 +172,30 @@ Programa general de apoyo a empresas para capacitacion y formacion profesional.
 
 ---
 
+### 13. Respuestas Innovadoras a Desafios Estrategicos (RIDE)
+
+Programa que financia proyectos de capacitacion innovadores vinculados a desafios estrategicos del sector productivo uruguayo. Edicion 2024-2025.
+
+| Documento | Tipo | Fuente oficial |
+|-----------|------|----------------|
+| Bases RIDE 2024-2025 | Bases | [Bases RIDE edicion 2024-2025](https://www.inefop.uy/startups/innovacion/ride) |
+
+**Detalle de cobertura**: Ana puede responder sobre los sectores estrategicos priorizados, requisitos de las instituciones de capacitacion, montos y plazos, criterios de evaluacion, y proceso de postulacion.
+
+---
+
+### 14. Demandas Institucionales de Capacitacion (DIC)
+
+Programa que responde a demandas de capacitacion planteadas por instituciones publicas y privadas para sectores especificos. Edicion 2023.
+
+| Documento | Tipo | Fuente oficial |
+|-----------|------|----------------|
+| Bases DIC 2023 | Bases | [Convocatoria DIC - Bases edicion 2023](https://www.inefop.uy/empresas/capacitacion/dic) |
+
+**Detalle de cobertura**: Ana puede responder sobre los requisitos de las instituciones demandantes, condiciones para instituciones de capacitacion, montos maximos, plazos de ejecucion, y documentacion requerida.
+
+---
+
 ## Como Ana utiliza esta informacion
 
 ### Dos niveles de conocimiento
@@ -189,7 +213,7 @@ Esto permite que Ana **recomiende el programa correcto** segun el perfil de cada
 
 **2. Documentacion completa** (para preguntas de detalle)
 
-Ana tiene acceso al texto integro de los 25 documentos oficiales. Cuando un usuario pregunta por detalles especificos (por ejemplo, "como es el pago a la IPE?" o "cuales son los criterios de evaluacion?"), Ana busca la respuesta exacta en el documento oficial y la cita textualmente.
+Ana tiene acceso al texto integro de los 27 documentos oficiales. Cuando un usuario pregunta por detalles especificos (por ejemplo, "como es el pago a la IPE?" o "cuales son los criterios de evaluacion?"), Ana busca la respuesta exacta en el documento oficial y la cita textualmente.
 
 ### Garantias de calidad
 
@@ -204,10 +228,10 @@ Ana tiene acceso al texto integro de los 25 documentos oficiales. Cuando un usua
 
 | Metrica | Valor |
 |---------|-------|
-| Documentos oficiales procesados | 25 |
+| Documentos oficiales procesados | 27 |
 | Instituciones cubiertas | 3 (ANDE, ANII, INEFOP) |
 | Programas con datos estructurados | 13 |
-| Fragmentos de documentacion indexados | 387 |
+| Fragmentos de documentacion indexados | 451 |
 | Tipos de documento | 6 (bases, evaluacion, instructivo, reglamento, guia, honorarios) |
 
 ---
@@ -223,8 +247,6 @@ Ana esta preparada para incorporar nuevos programas y documentos de forma inmedi
 | Documentacion requerida IMF - Check RUNAEV (7 documentos) | ANDE | Media |
 | Anexo Cambio Climatico | ANII | Baja |
 | Programas de Capacitacion Estandar | INEFOP | Alta |
-| DIC - Demandas Institucionales de Capacitacion | INEFOP | Alta |
-| RIDE - Respuestas Innovadoras a Desafios Estrategicos | INEFOP | Alta |
 | Gestion Empresarial Integral | INEFOP | Media |
 
 **Nota sobre INEFOP**: Los documentos de INEFOP requieren obtencion manual desde [inefop.uy](https://www.inefop.uy) ya que su sitio web no permite descarga automatizada de PDFs.

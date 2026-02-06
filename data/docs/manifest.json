@@ -148,5 +148,17 @@
     "programa": "Bases Generales Innovacion ANII",
     "documentType": "instructivo",
     "sourceUrl": "https://www.anii.org.uy/upcms/files/listado-documentos/documentos/instructivo-anii-2025-revisado-setiembre-2025.docx-1-.pdf"
+  },
+  "Bases_RIDE_INEFOP_2024-2025.pdf": {
+    "institution": "INEFOP",
+    "programa": "Respuestas Innovadoras a Desafíos Estratégicos (RIDE)",
+    "documentType": "bases",
+    "sourceUrl": "https://www.inefop.uy/startups/innovacion/ride"
+  },
+  "Bases_DIC_INEFOP_2023.pdf": {
+    "institution": "INEFOP",
+    "programa": "Demandas Institucionales de Capacitación (DIC)",
+    "documentType": "bases",
+    "sourceUrl": "https://www.inefop.uy/empresas/capacitacion/dic"
   }
 }

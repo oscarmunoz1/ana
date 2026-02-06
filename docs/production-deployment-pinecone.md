@@ -145,7 +145,7 @@ node -e "require('dotenv').config(); const cp = require('child_process'); \
 ```
 
 **What this produces:**
-- ~387 doc chunk vectors in the `docs` namespace
+- ~451 doc chunk vectors in the `docs` namespace
 - Each chunk has metadata: `institution`, `programa`, `documentType`, `sectionTitle`, `pageNumber`, `sourceFile`, `text`
 
 ### Verify:
@@ -165,7 +165,7 @@ check();
 "
 ```
 
-**Expected total: ~400 vectors** (13 structured + ~387 docs)
+**Expected total: ~464 vectors** (13 structured + ~451 docs)
 
 ---
 
