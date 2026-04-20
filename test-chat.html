@@ -184,7 +184,8 @@
     </div>
 
     <script>
-        const WEBHOOK_URL = 'http://localhost:5678/webhook/whatsapp-conv';
+        const WEBHOOK_URL = new URLSearchParams(window.location.search).get('webhook')
+            || 'http://localhost:5678/webhook/whatsapp-conv';
         // Use numeric phoneId - workflow extracts last 10 digits from phone number
         let phoneId = '599' + Math.floor(Math.random() * 10000000).toString().padStart(7, '0');
 

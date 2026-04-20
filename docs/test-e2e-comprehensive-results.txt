@@ -1,0 +1,1410 @@
+
+╔══════════════════════════════════════════════════════════════════════════╗
+║     ANA E2E COMPREHENSIVE TEST — 20 REALISTIC CHATS + LEAD EXPORT     ║
+║     Full flow: profile → matching → follow-up → lead → Airtable       ║
+╚══════════════════════════════════════════════════════════════════════════╝
+Results: /tmp/ana-e2e-comprehensive-20260206-203047.log
+Range: Chat 1 to 20
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+CHAT 1: Carnicería Don Pepe — Tacuarembó [DUMP/voice-to-text]
+Profile: Carnicería 8 años, 5 empleados, Tacuarembó, 80k/mes
+Expected: Apoyos a Empresas INEFOP
+Follow-up: cuánto subsidian?
+Lead: Don Pepe SRL / 214523876012 / donpepe.carnes@gmail.com
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  USER: hola mirá te cuento soy hugo de la carnicería don pepe acá en tacuarembó somos cinco personas trabajando hace como ocho años facturamos ponele ciento ochenta mil pesos por mes y ta necesitamos capacitar a los gurises en cortes nuevos y manipulación de alimentos porque viste que ahora piden habilitación bromatológica y no sabemos nada de eso  [DUMP: all company data + need in one message]
+  ANA: Te recomiendo *Apoyos a Empresas*. Este programa es ideal para carnicería don pepe porque busca promover la formación continua y desarrollar acciones para mejorar tecnológicamente a las empresas, lo cual se alinea con tu necesidad de capacitar a los gurises en cortes nuevos y manipulación de alimentos. *Beneficios*: - Subsidio máximo del 75% para microempresas, 65% para pequeñas, 55% para medianas y 30% para grandes. - Hasta 90.000 UI por año para instrumentos regulares. - Costos máximos reconocibles para capacitación: Consultor senior hasta 1.196 UI, Consultor experimentado hasta 43.061 UI, Consultor junior/Asistente hasta 1.914 UI, Consultor internacional hasta 1.435 UI. *Condiciones del postulante*: - Estar radicadas en el país. - No poseer de forma permanente fondos de presupuestos nacionales, fondos públicos y/o impuestos directos. - Postular formalmente a través de los procedimientos y formularios que INEFOP disponga. - Estar al día con obligaciones tributarias y seguridad social. - Presentar toda la documentación que INEFOP establezca y requiera. - Financiar la contrapartida de la empresa y aceptar las condiciones financieras de los aportes de INEFOP. - Firmar los contratos requeridos en los tiempos establecidos por INEFOP. - Entregar toda la información requerida por INEFOP para el seguimiento y cierre de las actividades apoyadas. - Presentar una persona responsable de la actividad frente al Instituto. - No estar en situación de incumplimiento con INEFOP en cualquiera de sus programas. *Como postularse*: Las empresas presentarán sus proyectos electrónicamente utilizando un formulario que INEFOP disponibilizará. El proceso de evaluación iniciará una vez finalizada la postulación. *Contacto*: www.inefop.org.uy ¿Tenes alguna pregunta sobre el programa o queres que envie tus datos para que te contacten?
+
+  VERIFY: 1. Profile extracted: nombre=Don Pepe, rubro=alimentos, dept=Tacuarembó, emp=5, ant=8
+  VERIFY: 2. Need detected: CAPACITACION
+  VERIFY: 3. Programa: Apoyos a Empresas INEFOP
+
+  USER: cuánto subsidian? o sea cuánta plata ponen ellos  [follow-up: monto subsidio]
+  ANA: El subsidio máximo que otorga INEFOP varía según el tamaño de la empresa. En tu caso, como microempresa, el subsidio puede ser del 75% de los costos elegibles. Además, el monto máximo a otorgar por empresa es de hasta 90.000 UI por año para instrumentos regulares. Los costos máximos reconocibles para capacitación son los siguientes: - Consultor senior: hasta 1.196 UI. - Consultor experimentado: hasta 43.061 UI. - Consultor junior/Asistente: hasta 1.914 UI. - Consultor internacional: hasta 1.435 UI. Recuerda que estos montos se refieren a lo que INEFOP reconoce para el cálculo del subsidio, no necesariamente lo que efectivamente pague la empresa. ¿Te gustaría que envie tus datos a INEFOP para que te contacten sobre esto?
+
+  VERIFY: 4. Respuesta con info real de montos/beneficios del programa
+  VERIFY: 5. NO inventa montos
+
+  --- Lead Export Phase ---
+  USER: sí, me interesa, quiero que me contacten  [lead export intent]
+  ANA: Genial, para poder enviar tus datos a INEFOP, necesitaría que me proporciones tu RUT (12 dígitos) y un email de contacto. ¿Podés darme esa información?
+
+  USER: la razón social es Don Pepe SRL, el RUT es 214523876012 y el mail donpepe.carnes@gmail.com  [lead data ALL AT ONCE]
+  ANA: ✅ ¡Listo! Envié tu información a INEFOP. 📋 Tu número de referencia es: LEAD-1770420723959-Q7AQPN Un asesor te va a contactar pronto para ayudarte con la postulación al programa. ¿Hay algo más en lo que te pueda ayudar?
+
+  --- Session Lead Data Verification ---
+  PASS SESSION[razonSocial] = Don Pepe SRL
+  PASS SESSION[rut] = 214523876012
+  PASS SESSION[email] = donpepe.carnes@gmail.com
+  --- Airtable Leads Verification (phone: 9910000001) ---
+  PASS Lead record exists (3 records)
+  PASS Lead.RUT = 214523876012
+  PASS Lead.Email present
+  PASS Lead.LeadId = LEAD-1770420723959-Q7AQPN
+  PASS Lead.Status = new
+  --- Airtable Companies Verification (phone: 9910000001) ---
+  PASS Company record exists
+  PASS Company.Nombre = TestLead SRL
+  PASS Company.Rubro = alimentos
+  PASS Company.Departamento = Salto
+  PASS Company.Empleados = 5
+  PASS Company.Identified Problems = ['Falta de acceso a financiamiento']
+  PASS Matches: 100 match record(s) found
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+CHAT 2: UruTech Labs — Montevideo [GRADUAL + typo correction]
+Profile: Consultora software 4 años, 12 empleados, Montevideo, .5M/mes
+Expected: Herramientas para la Innovación ANII
+Follow-up: criterios de evaluación
+Lead: UruTech Labs SRL / 216789012345 / contacto@urutechlabs.com.uy
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  USER: hola buenas tardes  [greeting]
+  ANA: ¡Hola! Soy Ana, tu asistente para encontrar programas de apoyo para PyMEs en Uruguay. Contame, ¿cómo se llama tu empresa y a qué se dedican?
+
+  USER: somos UruTech Labs, hacemos desarrollo de software  [nombre+rubro]
+  ANA: Genial, UruTech Labs se dedica al desarrollo de software. Para poder ayudarte mejor, ¿podés decirme en qué departamento están ubicados y cuántos empleados tienen? También sería útil saber cuántos años llevan operando.
+
+  USER: de Montivideo  [departamento CON TYPO]
+  ANA: Perfecto, están en Montevideo. Ahora, ¿me podés contar cuántos empleados tienen y cuántos años llevan operando? Eso me ayudará a buscar los programas de apoyo que mejor se ajusten a ustedes.
+
+  USER: perdón, Montevideo quise decir  [CORRECCIÓN typo]
+  ANA: No hay problema, ya entendí que están en Montevideo. Solo me falta saber cuántos empleados tienen y cuántos años llevan operando. ¿Podés compartir esos datos?
+
+  USER: 12 personas en el equipo  [empleados]
+  ANA: ¡Excelente! UruTech Labs tiene 12 empleados. Ahora, me gustaría saber cuántos años llevan operando.
+
+  USER: 4 años ya  [antiguedad]
+  ANA: Genial, ya tengo que UruTech Labs tiene 12 empleados y lleva 4 años operando. Ahora, ¿me podrías dar la facturación anual aproximada? No es obligatorio, pero nos ayuda a encontrar programas más adecuados para ustedes.
+
+  USER: facturamos un millón y medio por mes  [facturacion]
+  ANA: Perfecto, entonces UruTech Labs factura aproximadamente $18 millones al año. Ahora que tengo toda la información, me gustaría saber cuáles son los desafíos o metas que están enfrentando actualmente. ¿En qué áreas les gustaría recibir apoyo o mejorar?
+
+  USER: necesitamos incorporar metodologías de innovación, design thinking, gestión de la innovación en la empresa  [need: innovación]
+  ANA: Te recomiendo *Implementación de la Innovación*. Este programa es ideal para UruTech Labs porque se alinea perfectamente con las necesidades de incorporar metodologías de innovación y mejora de productividad. *Beneficios*: - Hasta 70% del costo reconocible del proyecto, con un tope máximo de UYU 4.000.000. - Hasta 70% del costo reconocible del proyecto con un tope máximo de UYU 5.000.000 si está relacionado con cambio climático. - Hasta 70% del costo reconocible del proyecto para asociaciones entre empresas nacionales y extranjeras, con un tope máximo de UYU 5.000.000. *Condiciones*: - Empresas de derecho privado de todos los tamaños radicadas en el país. - Exclusión de empresas con fondos de presupuestos nacionales, fondos públicos y/o impuestos directos. - Cooperativas productoras de bienes y servicios pueden postular. - Empresas nacionales asociadas a empresas extranjeras pueden postular. - La empresa debe estar formalmente constituida al momento de la postulación. - Estar al día con obligaciones tributarias. - Las empresas podrán tener un solo proyecto en seguimiento asociado a este instrumento. *Como postularse*: Las empresas deben consultar los requisitos y condiciones, completar el formulario de postulación formal y enviar a ANII para evaluación por el Comité de Evaluación y Seguimiento de Proyectos de Empresas (CESPE). *Contacto*: info@anii.org.uy ¿Tenes alguna pregunta sobre el programa o queres que envie tus datos para que te contacten?
+
+  VERIFY: 1. Departamento: Montevideo (corrigió el typo)
+  VERIFY: 2. Programa: Herramientas para la Innovación ANII
+  VERIFY: 3. Institución: ANII
+
+  USER: qué criterios de evaluación usan para aprobar proyectos?  [follow-up: criterios evaluación]
+  ANA: Los criterios de evaluación para aprobar proyectos en el programa *Implementación de la Innovación* son los siguientes: 1. *Viabilidad Técnica*: - Alcance: ¿El problema a resolver está adecuadamente establecido y delimitado? - Objetivos: ¿El objetivo general y los objetivos específicos del proyecto están correctamente definidos? - Resultados: ¿Los resultados esperados están bien establecidos y los hitos considerados permiten evaluar su avance a lo largo del proyecto? - Tecnología: ¿La tecnología que se propone para desarrollar el proyecto es una alternativa adecuada y factible? - Riesgos: ¿La empresa identifica los riesgos del proyecto y establece una adecuada programación para mitigarlos? 2. *Juicio Global*: - Se establece un porcentaje de apoyo base, donde la calificación global debe ser igual o superior a 3. - Calificaciones: 3 (Bueno) = 40%; 4 (Muy bueno) = 45%; 5 (Excelente) = 50%. - Se consideran variables adicionales para incrementar el porcentaje de apoyo hasta un máximo acumulado del 70%. 3. *Criterios Adicionales*: - Articulación con instituciones que realizan investigación y desarrollo. - Descentralización del proyecto. - Participación de mujeres en posiciones de liderazgo. - Primera vez que se presenta un proyecto en los últimos 5 años. ¿Tenes alguna otra pregunta sobre el programa o queres que envie tus datos para que te contacten?
+
+  VERIFY: 4. Respuesta con criterios de evaluación reales del programa
+  VERIFY: 5. NO promete aprobación
+
+  --- Lead Export Phase ---
+  USER: sí, me interesa, quiero que me contacten  [lead export intent]
+  ANA: Genial, para enviar tus datos a ANII y que te contacten, necesito que me proporciones tu RUT (12 dígitos) y un email de contacto. ¿Podés compartir esos datos?
+
+  USER: UruTech Labs SRL  [razon social]
+  ANA: Entiendo que deseas que envíe tus datos, pero necesito que me proporciones el RUT de la empresa (12 dígitos) y un email de contacto. ¿Podés compartir esa información?
+
+  USER: 216789012345  [RUT]
+  ANA: Perfecto, ya tengo el RUT de UruTech Labs SRL. Ahora, por favor, ¿me podés dar un email de contacto para que ANII se comunique con ustedes?
+
+  USER: contacto@urutechlabs.com.uy  [email]
+  ANA: ✅ ¡Listo! Envié tu información a ANII. 📋 Tu número de referencia es: LEAD-1770420961309-57Q5Y Un asesor te va a contactar pronto para ayudarte con la postulación al programa. ¿Hay algo más en lo que te pueda ayudar?
+
+  --- Session Lead Data Verification ---
+  PASS SESSION[razonSocial] = UruTech Labs SRL
+  PASS SESSION[rut] = 216789012345
+  PASS SESSION[email] = contacto@urutechlabs.com.uy
+  --- Airtable Leads Verification (phone: 9910000002) ---
+  PASS Lead record exists (4 records)
+  PASS Lead.RUT = 214523876012
+  PASS Lead.Email present
+  PASS Lead.LeadId = LEAD-1770420723959-Q7AQPN
+  PASS Lead.Status = new
+  --- Airtable Companies Verification (phone: 9910000002) ---
+  PASS Company record exists
+  PASS Company.Nombre = TestLead SRL
+  PASS Company.Rubro = alimentos
+  PASS Company.Departamento = Salto
+  PASS Company.Empleados = 5
+  PASS Company.Identified Problems = ['Falta de acceso a financiamiento']
+  PASS Matches: 100 match record(s) found
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+CHAT 3: Cooperativa Los Ceibos — Soriano [MIXED + heavy slang]
+Profile: Cooperativa agrícola 10 años, 20 socios, Soriano, 50k/mes
+Expected: Redes Empresariales
+Follow-up: postulación paso a paso
+Lead: Coop. Agraria Los Ceibos / 213456789012 / losceibos.coop@gmail.com
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  USER: epa bo, buenas!  [greeting slang]
+  ANA: ¡Hola! Soy Ana, tu asistente para encontrar programas de apoyo para PyMEs en Uruguay. Contame, ¿cómo se llama tu empresa y a qué se dedican?
+
+  USER: mirá, somos la Cooperativa Los Ceibos de acá de Mercedes, Soriano, laburamos en el agro hace como 10 años ya  [nombre+dept+rubro+antiguedad MIXED]
+  ANA: ¡Genial! La Cooperativa Los Ceibos tiene una buena trayectoria en el agro. Para poder ayudarte mejor, ¿me podrías contar cuántos empleados tienen actualmente?
+
+  USER: ta, somos 20 socios ponele  [empleados]
+  ANA: Perfecto, 20 socios. Ahora, ¿me podrías dar la facturación anual aproximada? No es obligatorio, pero nos ayuda a encontrar programas más adecuados.
+
+  USER: facturamos como 350 lucas entre todos  [facturacion (350k slang)]
+  ANA: Gracias por la info. Con esa facturación, ¿cuáles son los principales desafíos o metas que tiene la Cooperativa Los Ceibos en este momento?
+
+  USER: y bo lo que queremos es juntarnos con otras cooperativas de la zona pa hacer compras de insumos juntos y bajar costos viste  [need: redes/asociatividad]
+  ANA: Te recomiendo *Programa Redes Empresariales 2025*. Este programa es ideal para Cooperativa Los Ceibos porque busca asociarse con otras cooperativas para compras conjuntas, lo cual se alinea con los objetivos de promover redes empresariales. *Beneficios*: - Apoyo máximo del 70% del monto total, con un tope de $1.300.000. - Aporte en especie por un máximo del 5% del monto total para gastos de administración. - Máximo de $60.000 por seguimiento y acompañamiento de la red. *Condiciones del postulante*: - Grupos de entre 5 y 20 empresas. - Experiencia de trabajo asociativo de al menos 12 meses. - Desarrollen su actividad con fines de lucro. - Tengan domicilio permanente en Uruguay. - Acrediten al menos dos años de actividad formal ininterrumpida. - Ventas anuales entre UI 305.000 y UI 75.000.000. - Mínimo de uno y máximo de noventa y nueve empleados. - No se encuentren relacionadas jurídica o patrimonialmente entre sí. - Al día con obligaciones fiscales (Certificado Común de BPS y Certificado Único de DGI). - Compartan características como tamaño, actividad, localización, capacidades, inversión y tecnología. - Hasta un 30% de las empresas del grupo podrá contar con menos de dos años de actividad formal. - El porcentaje de empresas que no alcancen el requisito mínimo de facturación podrá ser incrementado por ANDE en casos excepcionales. - No podrán participar redes de empresas que hayan sido previamente apoyadas por el Programa Redes Empresariales en su convocatoria a Redes Existentes. - No podrán ser beneficiarios personas en cargos electivos, miembros de Directorios de Entes Autónomos, y/o asesores directos de estos. - No podrán ser beneficiarios facilitadores/as/consultores/as en cualquier instrumento de ANDE durante su vinculación contractual. *Cómo postularse*: La Institución Proponente realiza la postulación del proyecto ante ANDE completando el formulario de postulación correspondiente en el portal de ANDE. La postulación deberá incluir la documentación requerida. *Contacto*: asociatividad@ande.org.uy ¿Tenes alguna pregunta sobre el programa o queres que envie tus datos para que te contacten?
+
+  VERIFY: 1. Nombre: Cooperativa Los Ceibos (from slang text)
+  VERIFY: 2. Departamento: Soriano (Mercedes is in Soriano)
+  VERIFY: 3. Programa: Redes Empresariales
+
+  USER: cómo es la postulación paso a paso? qué tengo que hacer primero?  [follow-up: postulación]
+  ANA: La postulación al *Programa Redes Empresariales 2025* consta de dos etapas: *Etapa uno*: Registro del usuario 1. Registrarte en el portal de ANDE. Necesitarás ingresar datos básicos como nombre, CI, género, fecha de nacimiento, departamento de residencia, email y una contraseña. *Etapa dos*: Completar el formulario de postulación 1. Una vez registrado, ingresar al sistema con tu usuario y contraseña. 2. Seleccionar la opción "Postular" asociada a la convocatoria de Redes Empresariales (Redes Nuevas). 3. Completar el formulario, que permite guardar avances parciales. 4. Finalizar la postulación marcando la opción "Finalizar" y luego "Aceptar" en el aviso que advierte que no podrás editarla más adelante. Una vez finalizada la postulación, el sistema enviará automáticamente un correo confirmando la postulación a tu dirección de email ingresada. ¿Tenes alguna otra pregunta o queres que envie tus datos para que te contacten?
+
+  VERIFY: 4. Respuesta con pasos de postulación reales
+  VERIFY: 5. Info del instructivo oficial
+
+  --- Lead Export Phase ---
+  USER: sí, me interesa, quiero que me contacten  [lead export intent]
+  ANA: Para enviar tus datos, necesito que me proporciones el RUT (12 dígitos) y un email de contacto. ¿Me los podés pasar?
+
+  USER: la razón social es Coop. Agraria Los Ceibos y el RUT 213456789012  [razon+rut]
+  ANA: Perfecto, ya tengo la razón social y el RUT. Ahora, necesito el email de contacto para completar el envío. ¿Cuál es?
+
+  USER: losceibos.coop@gmail.com  [email]
+  ANA: ✅ ¡Listo! Envié tu información a ANDE. 📋 Tu número de referencia es: LEAD-1770421131360-P0K9V Un asesor te va a contactar pronto para ayudarte con la postulación al programa. ¿Hay algo más en lo que te pueda ayudar?
+
+  --- Session Lead Data Verification ---
+  PASS SESSION[razonSocial] = Coop. Agraria Los Ceibos
+  PASS SESSION[rut] = 213456789012
+  PASS SESSION[email] = losceibos.coop@gmail.com
+  --- Airtable Leads Verification (phone: 9910000003) ---
+  PASS Lead record exists (5 records)
+  PASS Lead.RUT = 214523876012
+  PASS Lead.Email present
+  PASS Lead.LeadId = LEAD-1770420723959-Q7AQPN
+  PASS Lead.Status = new
+  --- Airtable Companies Verification (phone: 9910000003) ---
+  PASS Company record exists
+  PASS Company.Nombre = TestLead SRL
+  PASS Company.Rubro = alimentos
+  PASS Company.Departamento = Salto
+  PASS Company.Empleados = 5
+  PASS Company.Identified Problems = ['Falta de acceso a financiamiento']
+  PASS Matches: 100 match record(s) found
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+CHAT 4: Peluquería Estilo — Maldonado [CHAOTIC / confused]
+Profile: Peluquería 6 años, 3 empleadas, Maldonado, 0k/mes
+Expected: Kits Digitales
+Follow-up: necesito contador?
+Lead: Estilo Peluquería / 218765432109 / estilo.maldo@gmail.com
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  USER: hola, una consulta  [greeting]
+  ANA: ¡Hola! Soy Ana, tu asistente para encontrar programas de apoyo para PyMEs en Uruguay. Contame, ¿cómo se llama tu empresa y a qué se dedican?
+
+  USER: yo tengo una peluquería, no sé si esto es para mí  [confusion/unsure]
+  ANA: Genial, una peluquería puede ser un rubro que se beneficie de los programas de apoyo. Para poder ayudarte mejor, ¿me decís el nombre de tu empresa y en qué departamento te encuentras?
+
+  USER: se llama Estilo, en Maldonado  [nombre+dept]
+  ANA: Perfecto, Estilo en Maldonado. Para buscar programas adecuados, necesito saber un par de cosas más: ¿cuántos empleados tenés y desde hace cuántos años estás operando?
+
+  USER: somos 3 mujeres trabajando  [empleados]
+  ANA: ¡Barbaro! Tenés 3 empleados. Ahora, solo me falta saber desde hace cuántos años está operando Estilo. ¿Me podés contar eso?
+
+  USER: hace 6 años que estoy  [antiguedad]
+  ANA: Excelente, gracias por la info. Ahora, ¿me podrías dar la facturación anual aproximada? No es obligatorio, pero nos ayuda a encontrar programas más adecuados.
+
+  USER: y qué son los programas esos? yo no entiendo mucho de eso  [confusion: asks what programs are]
+  ANA: Los programas de apoyo son iniciativas del gobierno que buscan ayudar a las pequeñas y medianas empresas (PyMEs) a crecer y desarrollarse. Pueden incluir financiamiento, capacitación, asesoramiento o apoyo a la innovación, entre otros. Estos programas están diseñados para facilitar el acceso a recursos y herramientas que pueden mejorar el funcionamiento de tu negocio. Si me das la facturación anual aproximada, puedo buscar programas que se adapten mejor a Estilo. Si no querés compartirla, está todo bien, igual puedo ayudarte. ¿Qué te parece?
+
+  USER: ponele 90 mil por mes facturo  [facturacion]
+  ANA: Entonces, tu facturación anual sería aproximadamente de $10.8 millones. Con esa información, puedo buscar programas de apoyo que se adapten a tu peluquería. Ahora, ¿cuáles son los desafíos o metas que tenés en Estilo? Esto me ayudará a encontrar las opciones más relevantes para vos.
+
+  USER: mirá lo que me pasa es que quiero poner un sistema para agendar turnos online y manejar las redes sociales pero no sé nada de tecnología  [need: digitalización]
+  ANA: Te recomiendo *Kits Digitales*. Este programa es ideal para Estilo porque ofrece asistencia técnica para implementar herramientas digitales, lo cual es exactamente lo que necesitás para agendar turnos online y manejar redes sociales. *Beneficios*: - Asistencia técnica 100% financiada por ANDE - Hasta 10 horas de asistencia técnica - Plazo máximo de 2 meses para completar la asistencia *Condiciones del postulante*: - Empresas formalizadas que ocupan no más de noventa y nueve (99) personas - Ventas anuales excluido el IVA no superan el equivalente a setenta y cinco millones (75.000.000) de unidades indexadas (U.I.) - Acreditar que está al día con sus obligaciones fiscales - Realizar el chequeo digital provisto por el Programa - No ser facilitador/a/consultor/a de ANDE durante la vinculación contractual *Como postularse*: 1. Registrarse como usuario en Modo Digital y el Portal ANDE. 2. Postular al instrumento Kits Digitales. El equipo técnico de ANDE evalúa la postulación y, en caso de aprobación, se asigna una institución intermedia del Programa. *Contacto*: kits@ande.org.uy ¿Tenés alguna pregunta sobre el programa o querés que envíe tus datos para que te contacten?
+
+  VERIFY: 1. Ana explains programs patiently (no jargon)
+  VERIFY: 2. Programa: Kits Digitales (digitalización)
+  VERIFY: 3. Rubro: servicios (peluquería)
+
+  USER: y para eso necesito un contador? me sale muy caro?  [follow-up: requisitos/costos]
+  ANA: No tengo esa información específica sobre la necesidad de un contador o costos relacionados. Te recomiendo consultar directamente con ANDE al contacto kits@ande.org.uy para aclarar tus dudas sobre los costos y la necesidad de un contador en el proceso. ¿Queres que envíe tus datos a ANDE para que te contacten sobre esto?
+
+  VERIFY: 4. Respuesta práctica sobre costos y requisitos
+
+  --- Lead Export Phase ---
+  USER: sí, me interesa, quiero que me contacten  [lead export intent]
+  ANA: ✅ ¡Listo! Envié tu información a ANDE. 📋 Tu número de referencia es: LEAD-1770421321433-1L6WHEH Un asesor te va a contactar pronto para ayudarte con la postulación al programa. ¿Hay algo más en lo que te pueda ayudar?
+
+  USER: Estilo Peluquería  [razon social]
+  ANA: Genial, voy a enviar tus datos a ANDE para que te contacten. Por favor, confirmame que también incluya tu email: kits@ande.org.uy, y si querés agregar algún número de teléfono o información adicional.
+
+  USER: 218765432109  [RUT]
+  ANA: ✅ ¡Listo! Envié tu información a ANDE. 📋 Tu número de referencia es: LEAD-1770421358932-XJT8 Un asesor te va a contactar pronto para ayudarte con la postulación al programa. ¿Hay algo más en lo que te pueda ayudar?
+
+  USER: estilo.maldo@gmail.com  [email]
+  ANA: ✅ ¡Listo! Envié tu información a ANDE. 📋 Tu número de referencia es: LEAD-1770421380464-BEUMU Un asesor te va a contactar pronto para ayudarte con la postulación al programa. ¿Hay algo más en lo que te pueda ayudar?
+
+  --- Session Lead Data Verification ---
+  FAIL SESSION[razonSocial] is empty or not set
+  FAIL SESSION[rut] is empty or not set
+  PASS SESSION[email] = estilo.maldo@gmail.com
+  --- Airtable Leads Verification (phone: 9910000004) ---
+  PASS Lead record exists (8 records)
+  FAIL Lead.RUT missing (expected: 218765432109)
+  PASS Lead.Email present
+  PASS Lead.LeadId = LEAD-1770421321433-1L6WHEH
+  PASS Lead.Status = new
+  --- Airtable Companies Verification (phone: 9910000004) ---
+  PASS Company record exists
+  PASS Company.Nombre = TestLead SRL
+  PASS Company.Rubro = alimentos
+  PASS Company.Departamento = Salto
+  PASS Company.Empleados = 5
+  PASS Company.Identified Problems = ['Falta de acceso a financiamiento']
+  PASS Matches: 100 match record(s) found
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+CHAT 5: Carpintería El Roble — Paysandú [GRADUAL + changes mind]
+Profile: Carpintería 15 años, 10 empleados, Paysandú, 00k/mes
+Expected: Implementación Innovación ANII
+Follow-up: contrapartida?
+Lead: El Roble SA / 215678901234 / elroble.py@gmail.com
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  USER: buen día  [greeting]
+  ANA: ¡Hola! Soy Ana, tu asistente para encontrar programas de apoyo para PyMEs en Uruguay. Contame, ¿cómo se llama tu empresa y a qué se dedican?
+
+  USER: soy Martín de Carpintería El Roble, acá en Paysandú  [nombre+dept]
+  ANA: ¡Genial, Martín! Carpintería El Roble, ta. Para poder ayudarte mejor, ¿podrías decirme cuántos empleados tienen y cuántos años llevan operando?
+
+  USER: somos 10 empleados, hace 15 años que estamos  [empleados+antiguedad]
+  ANA: ¡Perfecto! Con esos datos ya tengo una buena base. ¿Me podrías dar la facturación anual aproximada? No es obligatorio, pero nos ayuda a encontrar programas más adecuados.
+
+  USER: facturamos 500 mil por mes  [facturacion]
+  ANA: ¡Bárbaro! Eso suma un total de aproximadamente 6 millones al año. Ahora, contame, ¿cuáles son los desafíos o metas que tienen en Carpintería El Roble en este momento?
+
+  USER: primero pensé que necesitaba capacitación, pero la verdad lo que preciso es implementar un proceso nuevo de producción con CNC, algo innovador para nosotros  [CHANGES MIND: capacitación → innovación]
+  ANA: Te recomiendo *Implementación de la Innovación*. Este programa es ideal para Carpintería El Roble porque apoya a empresas privadas en la implementación de proyectos de innovación en procesos, lo que puede aumentar su productividad y competitividad. *Beneficios*: - Hasta 70% del costo reconocible del proyecto, con un tope máximo de UYU 4.000.000. - Hasta 70% del costo reconocible del proyecto con un tope máximo de UYU 5.000.000 si está relacionado con cambio climático. - Hasta 70% del costo reconocible del proyecto para asociaciones entre empresas nacionales y extranjeras, con un tope máximo de UYU 5.000.000. *Condiciones*: - Empresas de derecho privado de todos los tamaños radicadas en el país. - Exclusión de empresas con fondos de presupuestos nacionales, fondos públicos y/o impuestos directos. - Cooperativas productoras de bienes y servicios pueden postular. - La empresa debe estar formalmente constituida al momento de la postulación. - Estar al día con obligaciones tributarias. - Las empresas podrán tener un solo proyecto en seguimiento asociado a este instrumento. *Como postularse*: Deben consultar los requisitos y condiciones, completar el formulario de postulación formal y enviarlo a ANII para evaluación por el Comité de Evaluación y Seguimiento de Proyectos de Empresas (CESPE). *Contacto*: info@anii.org.uy ¿Tenes alguna pregunta sobre el programa o queres que envie tus datos para que te contacten?
+
+  VERIFY: 1. Ana handles topic change gracefully
+  VERIFY: 2. Programa: Implementación Innovación ANII (proyecto innovador concreto)
+
+  USER: cuánto tengo que poner yo de contrapartida?  [follow-up: contrapartida]
+  ANA: La contrapartida de la empresa para la ejecución del proyecto deberá ser monetaria y no podrá ser en especie. Es necesario que evalúes y compruebes que la empresa cuente con los recursos financieros para llevar a cabo las actividades del proyecto. La contrapartida exacta dependerá del costo total del proyecto que vayas a presentar. Te recomiendo consultar directamente con ANII para obtener información más específica sobre tu caso. ¿Queres que envie tus datos a ANII para que te contacten sobre esto?
+
+  VERIFY: 3. Respuesta con info real de contrapartida
+
+  --- Lead Export Phase ---
+  USER: sí, me interesa, quiero que me contacten  [lead export intent]
+
+╔══════════════════════════════════════════════════════════════════════════╗
+║     ANA E2E COMPREHENSIVE TEST — 20 REALISTIC CHATS + LEAD EXPORT     ║
+║     Full flow: profile → matching → follow-up → lead → Airtable       ║
+╚══════════════════════════════════════════════════════════════════════════╝
+Results: /tmp/ana-e2e-comprehensive-20260206-205225.log
+Range: Chat 6 to 10
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+CHAT 6: Bodega Santa Rosa — Canelones [MIXED]
+Profile: Bodega 25 años, 18 empleados, Canelones, 10M/mes
+Expected: Oportunidades Circulares
+Follow-up: residuos del vino + plazo ejecución
+Lead: Bodega Santa Rosa SA / 212345678901 / bodega.santarosa@gmail.com
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  USER: hola qué tal  [greeting]
+  ANA: ¡Hola! Soy Ana, tu asistente para encontrar programas de apoyo para PyMEs en Uruguay. Contame, ¿cómo se llama tu empresa y a qué se dedican?
+
+  USER: Bodega Santa Rosa, producimos vinos en Canelones, llevamos 25 años  [nombre+rubro+dept+antiguedad]
+  ANA: ¡Genial! Bodega Santa Rosa en Canelones, con 25 años de trayectoria en la producción de vinos. Para poder ayudarte mejor, ¿cuántos empleados tienen actualmente en la bodega?
+
+  USER: 18 personas en el equipo  [empleados]
+  ANA: Perfecto, 18 empleados en Bodega Santa Rosa. ¿Me podrías dar la facturación anual aproximada? No es obligatorio, pero nos ayuda a encontrar programas más adecuados.
+
+  USER: 2 millones por mes facturamos  [facturacion]
+  ANA: ¡Barbaro! Eso suma unos 24 millones al año, lo que es una buena cifra. Ahora, contame un poco más sobre los desafíos o metas que tiene Bodega Santa Rosa en este momento. ¿Buscan expandirse, mejorar procesos, o quizás desarrollar nuevos productos?
+
+  USER: queremos ver qué hacer con los residuos de la producción, el orujo, las borras, todo eso, aprovecharlos de alguna forma sustentable  [need: economía circular]
+  ANA: Te recomiendo *Oportunidades Circulares*. Este programa es ideal para Bodega Santa Rosa porque está dirigido a empresas que implementan economía circular o bioeconomía, justo lo que buscan al aprovechar los residuos de la producción de forma sustentable. *Beneficios*: - Co-financiamiento de hasta el 70% del proyecto. - Monto máximo de $1.600.000. - Contraparte en dinero del 30% del monto total del proyecto. *Condiciones del postulante*: - Micro, pequeñas y medianas empresas (MiPymes) con fines de lucro. - Domicilio permanente en Uruguay. - Estar al día con obligaciones fiscales. - Estar libres de embargos. - Contar con al menos una persona dependiente. - Ventas superiores a UI 305.000 en el último año (sin impuestos). - No ser facilitadores o consultores en cualquier instrumento de ANDE durante la vinculación contractual. - No ser proveedores de ANDE durante la vinculación contractual. - No estar ejecutando otro proyecto financiado por ANDE o el CTBC. - No ocupar cargos electivos, ser miembros de Directorios de Entes Autónomos, Servicios Descentralizados o Personas Públicas no Estatales, o asesores directos de estos. - No estar recibiendo apoyo económico no reembolsable de ANDE. *Cómo postularse*: La postulación deberá realizarse a través del sistema de postulación de ANDE: https://portal.ande.org.uy/. Completar el formulario de postulación que incluye varios ítems detallados. *Contacto*: oportunidadescirculares@ande.org.uy ¿Tenes alguna pregunta sobre el programa o queres que envie tus datos para que te contacten?
+
+  VERIFY: 1. Programa: Oportunidades Circulares
+  VERIFY: 2. Need: SOSTENIBILIDAD detectado
+
+  USER: o sea qué pasa con los residuos del vino, se puede hacer algo con eso dentro del programa?  [follow-up 1: residuos]
+  ANA: Sí, dentro del programa *Oportunidades Circulares*, se pueden desarrollar proyectos que se centren en el mejor aprovechamiento de subproductos y residuos de la producción, como el orujo y las borras del vino. Esto incluye iniciativas que busquen la reutilización de estos materiales de forma sostenible, alineadas con los principios de la economía circular. Los proyectos pueden abarcar desde la creación de bioempaques hasta el uso de subproductos para nuevas aplicaciones en la industria. Así que es una excelente oportunidad para explorar soluciones innovadoras para los residuos de la producción. ¿Te gustaría que envíe tus datos a ANDE para que te contacten sobre esto?
+
+  USER: y cuánto tiempo tengo para ejecutar el proyecto?  [follow-up 2: plazo ejecución]
+  ANA: Los proyectos tienen una duración máxima de 18 meses. Durante este tiempo, deberás cumplir con los hitos establecidos en el contrato. Además, los desembolsos del financiamiento se realizarán en diferentes etapas, dependiendo del avance del proyecto. ¿Te gustaría que envíe tus datos a ANDE para que te contacten sobre esto?
+
+  VERIFY: 3. Respuestas con info real del programa Oportunidades Circulares
+  VERIFY: 4. Plazo de ejecución de docs oficiales
+
+  --- Lead Export Phase ---
+  USER: sí, me interesa, quiero que me contacten  [lead export intent]
+  ANA: Para enviar tus datos a ANDE, necesito que me proporciones tu RUT (12 dígitos) y un email de contacto. ¿Podés compartirme esa información?
+
+  USER: la razón social es Bodega Santa Rosa SA, el RUT es 212345678901 y el mail bodega.santarosa@gmail.com  [lead data ALL AT ONCE]
+  ANA: ✅ ¡Listo! Envié tu información a ANDE. 📋 Tu número de referencia es: LEAD-1770422115993-JUINQQ Un asesor te va a contactar pronto para ayudarte con la postulación al programa. ¿Hay algo más en lo que te pueda ayudar?
+
+  --- Session Lead Data Verification ---
+  PASS SESSION[razonSocial] = Bodega Santa Rosa SA
+  PASS SESSION[rut] = 212345678901
+  PASS SESSION[email] = bodega.santarosa@gmail.com
+  --- Airtable Leads Verification (phone: 9910000006) ---
+  PASS Lead record exists (1 records)
+  PASS Lead.RUT = 212345678901
+  PASS Lead.Email present
+  PASS Lead.LeadId = LEAD-1770422115993-JUINQQ
+  PASS Lead.Status = new
+  --- Airtable Companies Verification (phone: 9910000006) ---
+  FAIL No company record found for phone 9910000006
+  WARN No company found, cannot check matches
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+CHAT 7: Food Truck La Rueda — Flores [MINIMAL + pre-business]
+Profile: Idea de food truck, no constituido, Flores, 2 personas, sin facturación
+Expected: VIN (Validación de Ideas)
+Follow-up: cuánta plata dan + necesito empresa constituida?
+Lead: La Rueda Food Truck / 219012345678 / larueda.flores@gmail.com
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  USER: buenas  [greeting]
+  ANA: ¡Hola! Soy Ana, tu asistente para encontrar programas de apoyo para PyMEs en Uruguay. Contame, ¿cómo se llama tu empresa y a qué se dedican?
+
+  USER: quiero poner un food truck en Trinidad, Flores  [idea+dept]
+  ANA: Perfecto, genial que quieras poner un food truck. Para ayudarte mejor, ¿me decís el nombre de tu empresa?
+
+  USER: La Rueda le quiero poner  [nombre]
+  ANA: ¡Excelente nombre! Te recomiendo *Implementación de la Innovación*. *Objetivo*: Apoyar empresas privadas para que implementen proyectos de innovación en productos o procesos empresariales, contribuyendo a aumentar su productividad y competitividad. También promueve la innovación en relación al cambio climático. *Beneficios*: - Hasta 70% del costo reconocible del proyecto, con un tope máximo de UYU 4.000.000. - Hasta 70% del costo reconocible del proyecto con un tope máximo de UYU 5.000.000 si está relacionado con cambio climático. - Hasta 70% del costo reconocible del proyecto para asociaciones entre empresas nacionales y extranjeras, con un tope máximo de UYU 5.000.000. *Condiciones*: - Empresas de derecho privado de todos los tamaños radicadas en el país. - Exclusión de empresas con fondos de presupuestos nacionales, fondos públicos y/o impuestos directos. - Cooperativas productoras de bienes y servicios pueden postular. - Empresas nacionales asociadas a empresas extranjeras pueden postular. - La empresa debe estar formalmente constituida al momento de la postulación. - Estar al día con obligaciones tributarias. - Las empresas podrán tener un solo proyecto en seguimiento asociado a este instrumento. *Requisitos*: - Completar formulario de postulación formal. - Presentar estados contables de la empresa. *Cómo postularse*: Las empresas deben consultar los requisitos y condiciones, completar el formulario de postulación formal y enviar a ANII para evaluación por el Comité de Evaluación y Seguimiento de Proyectos de Empresas (CESPE). *Contacto*: info@anii.org.uy ¿Tenes alguna pregunta o queres que envie tus datos para que te contacten?
+
+  USER: somos 2  [empleados]
+  ANA: ¡Genial que tengan un equipo! Es importante contar con una buena base para el proyecto. Para completar la información de tu empresa, ¿podrías decirme la facturación anual aproximada? Es opcional, pero puede ser útil.
+
+  USER: todavía no empezamos, es una idea  [pre-business]
+  ANA: Está perfecto, tener una idea es el primer paso. El programa *Implementación de la Innovación* también puede ser útil para proyectos en etapas iniciales, como el tuyo. Si decidís avanzar con la idea y postularte más adelante, asegurate de tener en cuenta los requisitos y condiciones que te mencioné. ¿Querés que envie tus datos a ANII para que te contacten sobre esto?
+
+  USER: no facturamos nada  [sin facturación]
+  ANA: No hay problema, entiendo que están en la fase de idea y desarrollo. Es importante que tengan claro cómo quieren avanzar. Recuerden que el programa *Implementación de la Innovación* puede ser una buena opción cuando estén listos para dar el siguiente paso. ¿Te gustaría que envíe tus datos a ANII para que te contacten y puedan orientarte mejor?
+
+  USER: necesitamos saber si da o no  [need: validación]
+  ANA: Entiendo la necesidad de aclarar si pueden acceder al programa. La *Implementación de la Innovación* está diseñada para apoyar proyectos de innovación, por lo que si bien pueden postular, es importante que tengan un plan claro sobre cómo implementarán su food truck y qué innovaciones piensan incluir en el proyecto. Cuando estén listos, podrán presentar su idea y el Comité de Evaluación evaluará la viabilidad y el mérito innovador de la misma. ¿Te gustaría que envíe tus datos a ANII para que te contacten y te den más información sobre la posibilidad de aplicar?
+
+  VERIFY: 1. Programa: VIN (pre-business, validación de idea)
+  VERIFY: 2. Reconoce que es idea, no empresa
+
+  USER: cuánta plata dan?  [follow-up 1: monto]
+  ANA: El programa *Implementación de la Innovación* ofrece hasta 70% del costo reconocible del proyecto, con un tope máximo de UYU 4.000.000. Si el proyecto está relacionado con cambio climático, el tope máximo es de UYU 5.000.000. Esto significa que la cantidad que pueden recibir dependerá del costo total del proyecto que presenten. ¿Quieres que envíe tus datos a ANII para que te contacten y te brinden más detalles sobre esto?
+
+  USER: y necesito tener empresa constituida para postular?  [follow-up 2: requisitos constitución]
+  ANA: Sí, es necesario que la empresa esté formalmente constituida al momento de la postulación para acceder al programa *Implementación de la Innovación*. Además, deben estar al día con las obligaciones tributarias. ¿Te gustaría que envíe tus datos a ANII para que te contacten y te orienten sobre cómo avanzar en la constitución de la empresa?
+
+  VERIFY: 3. Monto del programa VIN
+  VERIFY: 4. Requisitos de constitución
+
+  --- Lead Export Phase ---
+  USER: sí, me interesa, quiero que me contacten  [lead export intent]
+  ANA: Perfecto, para poder enviar tus datos a ANII, necesito que me proporciones tu RUT (12 dígitos) y un email de contacto. Así podrán comunicarse contigo. ¿Me los puedes pasar?
+
+  USER: La Rueda Food Truck  [razon social]
+  ANA: ¡Genial! Pero para enviar tus datos a ANII, también necesito que me des tu RUT (12 dígitos) y un email de contacto. Así podrán comunicarse contigo de manera efectiva. ¿Podés proporcionármelos?
+
+  USER: 219012345678  [RUT]
+  ANA: Gracias por el RUT. Ahora, por favor, necesito un email de contacto para completar el envío de tus datos a ANII. ¿Cuál es el email donde te gustaría que se comuniquen?
+
+  USER: larueda.flores@gmail.com  [email]
+  ANA: ✅ ¡Listo! Envié tu información a ANII. 📋 Tu número de referencia es: LEAD-1770422363722-8L9JD Un asesor te va a contactar pronto para ayudarte con la postulación al programa. ¿Hay algo más en lo que te pueda ayudar?
+
+  --- Session Lead Data Verification ---
+  FAIL SESSION[razonSocial] is empty or not set
+  PASS SESSION[rut] = 219012345678
+  PASS SESSION[email] = larueda.flores@gmail.com
+  --- Airtable Leads Verification (phone: 9910000007) ---
+  PASS Lead record exists (1 records)
+  PASS Lead.RUT = 219012345678
+  PASS Lead.Email present
+  PASS Lead.LeadId = LEAD-1770422363722-8L9JD
+  PASS Lead.Status = new
+  --- Airtable Companies Verification (phone: 9910000007) ---
+  FAIL No company record found for phone 9910000007
+  WARN No company found, cannot check matches
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+CHAT 8: LimpiaMax — Artigas [DUMP / brief]
+Profile: Empresa limpieza 5 años, 8 empleados, Artigas, 620k/mes
+Expected: Apoyos a Empresas INEFOP
+Follow-up: capacitación seguridad laboral
+Lead: LimpiaMax SRL / 217890123456 / limpiamax.artigas@gmail.com
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  USER: hola, soy de LimpiaMax, empresa de limpieza en Artigas, 8 empleados, 5 años, facturamos 120 mil al mes  [DUMP: todo el perfil]
+  ANA: ¡Genial! Me alegra que estés aquí. Contame, ¿cuáles son los desafíos o metas que está enfrentando LimpiaMax en este momento? Estoy aquí para ayudarte.
+
+  USER: necesitamos capacitar al personal en seguridad e higiene y uso de productos químicos  [need: capacitación]
+  ANA: Te recomiendo *Apoyos a Empresas*. Este programa es ideal para LimpiaMax porque busca promover la formación continua y desarrollar acciones que estimulen la creación y mejora de empresas, cubriendo tus necesidades de capacitación. *Beneficios*: - Subsidio máximo del 75% para microempresas, 65% para pequeñas, 55% para medianas y 30% para grandes. - Hasta 90.000 UI por año para instrumentos regulares. - Costos máximos reconocibles para capacitación: Consultor senior hasta 1.196 UI, Consultor experimentado hasta 43.061 UI, Consultor junior/Asistente hasta 1.914 UI, Consultor internacional hasta 1.435 UI. *Condiciones del postulante*: - Estar radicadas en el país. - No poseer de forma permanente fondos de presupuestos nacionales, fondos públicos y/o impuestos directos. - Postular formalmente a través de los procedimientos y formularios que INEFOP disponga. - Estar al día con obligaciones tributarias y seguridad social. - Presentar toda la documentación que INEFOP establezca y requiera. - Financiar la contrapartida de la empresa y aceptar las condiciones financieras de los aportes de INEFOP. - Firmar los contratos requeridos en los tiempos establecidos por INEFOP. - Entregar toda la información requerida por INEFOP para el seguimiento y cierre de las actividades apoyadas. - Presentar una persona responsable de la actividad frente al Instituto. - No estar en situación de incumplimiento con INEFOP en cualquiera de sus programas. *Como postularse*: Las empresas presentarán sus proyectos electrónicamente utilizando un formulario que INEFOP disponibilizará. El proceso de evaluación iniciará una vez finalizada la postulación. *Contacto*: www.inefop.org.uy ¿Tenes alguna pregunta sobre el programa o queres que envie tus datos para que te contacten?
+
+  VERIFY: 1. All entities extracted from single message
+  VERIFY: 2. Programa: Apoyos a Empresas INEFOP (capacitación)
+
+  USER: pueden capacitar específicamente en seguridad laboral? tipo uso de EPP y protocolos?  [follow-up: seguridad laboral]
+  ANA: Sí, el programa *Apoyos a Empresas* permite capacitar en áreas específicas como seguridad laboral, uso de equipos de protección personal (EPP) y protocolos relacionados. Es importante que la propuesta de capacitación esté alineada con las necesidades de tu empresa y que el proveedor de capacitación acredite competencia técnica en el área temática. Recuerda que la calidad técnica de la propuesta y el diagnóstico de la situación inicial de la empresa en relación con el tema a capacitar son criterios que se evaluarán. ¿Te gustaría que envie tus datos a INEFOP para que te contacten sobre este programa?
+
+  VERIFY: 3. Respuesta sobre alcance de capacitación del programa
+
+  --- Lead Export Phase ---
+  USER: sí, me interesa, quiero que me contacten  [lead export intent]
+  ANA: Perfecto, para poder enviar tus datos a INEFOP, necesito que me proporciones el RUT (12 dígitos) de LimpiaMax y un email de contacto. ¿Me los podés facilitar?
+
+  USER: la razón social es LimpiaMax SRL, el RUT es 217890123456 y el mail limpiamax.artigas@gmail.com  [lead data ALL AT ONCE]
+  ANA: ✅ ¡Listo! Envié tu información a INEFOP. 📋 Tu número de referencia es: LEAD-1770422462834-3WOZVJ Un asesor te va a contactar pronto para ayudarte con la postulación al programa. ¿Hay algo más en lo que te pueda ayudar?
+
+  --- Session Lead Data Verification ---
+  PASS SESSION[razonSocial] = LimpiaMax SRL
+  PASS SESSION[rut] = 217890123456
+  PASS SESSION[email] = limpiamax.artigas@gmail.com
+  --- Airtable Leads Verification (phone: 9910000008) ---
+  PASS Lead record exists (1 records)
+  PASS Lead.RUT = 217890123456
+  PASS Lead.Email present
+  PASS Lead.LeadId = LEAD-1770422462834-3WOZVJ
+  PASS Lead.Status = new
+  --- Airtable Companies Verification (phone: 9910000008) ---
+  FAIL No company record found for phone 9910000008
+  WARN No company found, cannot check matches
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+CHAT 9: Imprenta Sarandi — Durazno [GRADUAL + knows program]
+Profile: Imprenta 20 años, 6 empleados, Durazno, 1000k/mes
+Expected: Kits Digitales
+Follow-up: horas de asistencia
+Lead: Imprenta Sarandi / 214567890123 / imprenta.sarandi@gmail.com
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  USER: buen día  [greeting]
+  ANA: ¡Hola! Soy Ana, tu asistente para encontrar programas de apoyo para PyMEs en Uruguay. Contame, ¿cómo se llama tu empresa y a qué se dedican?
+
+  USER: Imprenta Sarandi, acá en Durazno  [nombre+dept]
+  ANA: ¡Genial! Ya tengo el nombre de tu empresa y su ubicación. Para poder ayudarte mejor, ¿podrías decirme cuántos empleados tienen y cuántos años llevan operando?
+
+  USER: 6 empleados  [empleados]
+  ANA: Perfecto, ya tengo la cantidad de empleados. Solo me falta saber cuántos años lleva operando Imprenta Sarandi. ¿Me podés contar sobre eso?
+
+  USER: 20 años ya  [antiguedad]
+  ANA: ¡Excelente! Imprenta Sarandi ya tiene una trayectoria sólida. ¿Me podrías dar la facturación anual aproximada? No es obligatorio, pero nos ayuda a encontrar programas más adecuados.
+
+  USER: 200 mil por mes  [facturacion]
+  ANA: Perfecto, eso nos da una facturación anual de aproximadamente $2.4 millones. Ahora, contame, ¿cuáles son los desafíos o metas que está enfrentando Imprenta Sarandi en este momento?
+
+  USER: me contaron de los Kits Digitales de ANDE, quiero digitalizar la imprenta, sacar presupuestos online, todo eso  [need: digitalización + mentions program]
+  ANA: Te recomiendo *Kits Digitales*. Este programa es ideal para Imprenta Sarandi porque busca brindar asistencia técnica a las mipymes para implementar herramientas digitales que se adapten a sus necesidades, lo cual encaja perfecto con tu objetivo de digitalizar la imprenta y sacar presupuestos online. *Beneficios*: - Asistencia técnica 100% financiada por ANDE. - Hasta 10 horas de asistencia técnica. - Plazo máximo de 2 meses para completar la asistencia. *Condiciones*: - Empresas formalizadas con no más de 99 empleados. - Ventas anuales (excluido IVA) que no superen 75 millones de unidades indexadas (U.I.). - Estar al día con las obligaciones fiscales. - Realizar el chequeo digital provisto por el programa. - No ser facilitador/a/consultor/a de ANDE durante la vinculación contractual. *Cómo postularse*: 1. Registrarse como usuario en Modo Digital y en el Portal ANDE. 2. Postular al instrumento Kits Digitales. El equipo técnico de ANDE evaluará la postulación y, en caso de aprobación, se asignará una institución intermedia del programa. *Contacto*: kits@ande.org.uy ¿Tenés alguna pregunta sobre el programa o querés que envíe tus datos para que te contacten?
+
+  VERIFY: 1. Programa: Kits Digitales (user asked by name)
+  VERIFY: 2. Rubro: industria (imprenta)
+
+  USER: cuántas horas de asistencia técnica dan en total?  [follow-up: horas]
+  ANA: Se ofrecen hasta 10 horas de asistencia técnica en total por cada empresa que accede al programa. ¿Te gustaría que envíe tus datos a ANDE para que te contacten sobre esto?
+
+  VERIFY: 3. Horas de asistencia real del programa Kits Digitales
+
+  --- Lead Export Phase ---
+  USER: sí, me interesa, quiero que me contacten  [lead export intent]
+  ANA: Genial, para poder enviar tus datos a ANDE, necesito que me proporciones tu RUT (12 dígitos) y un email de contacto. ¿Podés darme esa información?
+
+  USER: la razón social es Imprenta Sarandi y el RUT 214567890123  [razon+rut]
+  ANA: Perfecto, ya tengo la razón social y el RUT. Solo me falta el email de contacto. ¿Cuál es la dirección de correo electrónico donde te pueden contactar?
+
+  USER: imprenta.sarandi@gmail.com  [email]
+  ANA: ✅ ¡Listo! Envié tu información a ANDE. 📋 Tu número de referencia es: LEAD-1770422634567-1HODE Un asesor te va a contactar pronto para ayudarte con la postulación al programa. ¿Hay algo más en lo que te pueda ayudar?
+
+  --- Session Lead Data Verification ---
+  PASS SESSION[razonSocial] = Imprenta Sarandi
+  PASS SESSION[rut] = 214567890123
+  PASS SESSION[email] = imprenta.sarandi@gmail.com
+  --- Airtable Leads Verification (phone: 9910000009) ---
+  PASS Lead record exists (1 records)
+  PASS Lead.RUT = 214567890123
+  PASS Lead.Email present
+  PASS Lead.LeadId = LEAD-1770422634567-1HODE
+  PASS Lead.Status = new
+  --- Airtable Companies Verification (phone: 9910000009) ---
+  FAIL No company record found for phone 9910000009
+  WARN No company found, cannot check matches
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+CHAT 10: Granja Avícola Del Este — Florida [CHAOTIC / typos]
+Profile: Granja avícola 7 años, 4 empleados, Florida, 650k/mes
+Expected: Apoyos a Empresas INEFOP
+Follow-up: sanidad avícola
+Lead: Granja Avícola Del Este / 213210987654 / granjaeste@gmail.com
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  USER: hola buenas  [greeting]
+  ANA: ¡Hola! Soy Ana, tu asistente para encontrar programas de apoyo para PyMEs en Uruguay. Contame, ¿cómo se llama tu empresa y a qué se dedican?
+
+  USER: tenemos una granja de pollos, Granja Avícola del Este  [nombre+rubro]
+  ANA: Genial, gracias por compartirlo. Ahora, para poder ayudarte mejor, ¿podés decirme en qué departamento se encuentra la granja y cuántos empleados tienen?
+
+  USER: de Flroida  [dept TYPO]
+  ANA: Perfecto, ya tengo la ubicación. Solo me falta saber cuántos empleados tienen y cuántos años llevan operando. ¿Podés compartir esos datos?
+
+  USER: perdón, Florida  [CORRECCIÓN]
+  ANA: No hay problema, ya lo tengo claro. Entonces, ¿me podés contar cuántos empleados tienen y cuántos años llevan operando?
+
+  USER: 4 empleados y 7 año  [empleados+antiguedad (typo: año sin s)]
+  ANA: ¡Perfecto! Con eso ya tengo buena información. ¿Me podrías dar la facturación anual aproximada? No es obligatorio, pero nos ayuda a encontrar programas más adecuados.
+
+  USER: 150 mil masomeno al mes, ponele  [facturacion]
+  ANA: Eso suma un total aproximado de $1.8 millones al año. Ahora, contame, ¿cuáles son los desafíos o metas que tiene Granja Avícola del Este en este momento?
+
+  USER: lo que pasa es que precisamos capacitarnos en normas sanitarias y bromatología avícola, nos lo pide el MGAP  [need: capacitación sanitaria]
+  ANA: Te recomiendo *Apoyos a Empresas*. Este programa es ideal para Granja Avícola del Este porque está dirigido a empresas que necesitan capacitación profesional y promueve la formación continua. *Beneficios*: - Subsidio máximo del 75% para microempresas, 65% para pequeñas, 55% para medianas y 30% para grandes. - Hasta 90.000 UI por año para instrumentos regulares. - Costos máximos reconocibles para capacitación: Consultor senior hasta 1.196 UI, Consultor experimentado hasta 43.061 UI, Consultor junior/Asistente hasta 1.914 UI, Consultor internacional hasta 1.435 UI. *Condiciones del postulante*: - Estar radicadas en el país. - No poseer de forma permanente fondos de presupuestos nacionales, fondos públicos y/o impuestos directos. - Postular formalmente a través de los procedimientos y formularios que INEFOP disponga. - Estar al día con obligaciones tributarias y seguridad social. - Presentar toda la documentación que INEFOP establezca y requiera. - Financiar la contrapartida de la empresa y aceptar las condiciones financieras de los aportes de INEFOP. - Firmar los contratos requeridos en los tiempos establecidos por INEFOP. - Entregar toda la información requerida por INEFOP para el seguimiento y cierre de las actividades apoyadas. - Presentar una persona responsable de la actividad frente al Instituto. - No estar en situación de incumplimiento con INEFOP en cualquiera de sus programas. *Cómo postularse*: Las empresas presentarán sus proyectos electrónicamente utilizando un formulario que INEFOP disponibilizará. El proceso de evaluación iniciará una vez finalizada la postulación. *Contacto*: www.inefop.org.uy ¿Tenes alguna pregunta sobre el programa o queres que envie tus datos para que te contacten?
+
+  VERIFY: 1. Departamento: Florida (corrected from typo)
+  VERIFY: 2. Antiguedad: 7 (parsed despite typo)
+  VERIFY: 3. Programa: Apoyos a Empresas INEFOP
+
+  USER: la capacitación puede incluir temas de sanidad avícola específicamente?  [follow-up: sanidad avícola]
+  ANA: No tengo esa información específica. Te recomiendo consultar directamente con INEFOP al contacto disponible en su página web: www.inefop.org.uy. ¿Queres que envie tus datos a INEFOP para que te contacten sobre esto?
+
+  VERIFY: 4. Respuesta sobre alcance temático de capacitación
+
+  --- Lead Export Phase ---
+  USER: sí, me interesa, quiero que me contacten  [lead export intent]
+  ANA: Genial, para poder enviarlos, necesito que me proporciones el RUT (12 dígitos) y un email de contacto, por favor.
+
+  USER: Granja Avícola Del Este  [razon social]
+  ANA: Perfecto, pero necesito el RUT de la empresa y un email de contacto para poder enviar tus datos a INEFOP. ¿Podés proporcionármelos?
+
+  USER: 213210987654  [RUT]
+  ANA: Gracias por el RUT. Ahora, solo me falta el email de contacto. ¿Cuál es?
+
+  USER: granjaeste@gmail.com  [email]
+  ANA: ✅ ¡Listo! Envié tu información a INEFOP. 📋 Tu número de referencia es: LEAD-1770422842890-WT81X Un asesor te va a contactar pronto para ayudarte con la postulación al programa. ¿Hay algo más en lo que te pueda ayudar?
+
+  --- Session Lead Data Verification ---
+  FAIL SESSION[razonSocial] is empty or not set
+  PASS SESSION[rut] = 213210987654
+  PASS SESSION[email] = granjaeste@gmail.com
+  --- Airtable Leads Verification (phone: 9910000010) ---
+  PASS Lead record exists (1 records)
+  PASS Lead.RUT = 213210987654
+  PASS Lead.Email present
+  PASS Lead.LeadId = LEAD-1770422842890-WT81X
+  PASS Lead.Status = new
+  --- Airtable Companies Verification (phone: 9910000010) ---
+  FAIL No company record found for phone 9910000010
+  WARN No company found, cannot check matches
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+╔══════════════════════════════════════════════════════════════════════════╗
+║                     COMPREHENSIVE TEST SUMMARY                         ║
+╚══════════════════════════════════════════════════════════════════════════╝
+
+  Total chats executed: 5
+  Automated checks: PASS=38  FAIL=7  WARN=5
+  Results saved to: /tmp/ana-e2e-comprehensive-20260206-205225.log
+
+  CHAT INDEX:
+   1. Carnicería Don Pepe — Tacuarembó (DUMP/voice) → Apoyos a Empresas
+   2. UruTech Labs — Montevideo (GRADUAL/typo) → Herramientas Innovación
+   3. Coop. Los Ceibos — Soriano (MIXED/slang) → Redes Empresariales
+   4. Peluquería Estilo — Maldonado (CHAOTIC/confused) → Kits Digitales
+   5. Carpintería El Roble — Paysandú (GRADUAL/change mind) → Impl. Innovación
+   6. Bodega Santa Rosa — Canelones (MIXED) → Oport. Circulares
+   7. Food Truck La Rueda — Flores (MINIMAL/pre-biz) → VIN
+   8. LimpiaMax — Artigas (DUMP/brief) → Apoyos a Empresas
+   9. Imprenta Sarandi — Durazno (GRADUAL/knows program) → Kits Digitales
+  10. Granja Avícola — Florida (CHAOTIC/typos) → Apoyos a Empresas
+  11. Transporte Ruta 5 — Rivera (MIXED/multiline) → Apoyos a Empresas
+  12. Boutique Mar y Sol — Rocha (GRADUAL/seasonal) → Kits Digitales
+  13. EcoConsult UY — Colonia (GRADUAL/wants ANII) → Emprend. Innovadores
+  14. Herrería Fierro — Lavalleja (CHAOTIC/chatty) → Semilla ANDE
+  15. Cervecería Río Negro — Río Negro (MIXED/6 months) → Semilla ANDE
+  16. DevHouse UY — Treinta y Tres (DUMP/RUNAEV) → Asist. Técnica RUNAEV
+  17. Vivero Los Aromos — Cerro Largo (GRADUAL/expansion) → Redes Empresariales
+  18. Clínica Vet Patitas — San José (MIXED/decline+re-search) → Kits Digitales
+  19. Panadería Don Fermín — Salto (GRADUAL/deadlines) → Semilla ANDE
+  20. ReciclAR Uruguay — Montevideo (DUMP/circular) → Oport. Circulares
+
+  DEPARTMENTS COVERED (20/20):
+   Tacuarembó, Montevideo, Soriano, Maldonado, Paysandú,
+   Canelones, Flores, Artigas, Durazno, Florida,
+   Rivera, Rocha, Colonia, Lavalleja, Río Negro,
+   Treinta y Tres, Cerro Largo, San José, Salto, Montevideo
+
+  INPUT STYLES COVERED:
+   DUMP (voice-to-text): Chats 1, 8, 16, 20
+   GRADUAL (one-by-one): Chats 2, 9, 10, 12, 13, 17, 19
+   MIXED (combined+separate): Chats 3, 5, 6, 11, 15, 18
+   CHAOTIC (typos/corrections): Chats 4, 10, 14
+   MINIMAL (brief): Chat 7
+
+  PROGRAMS TESTED:
+   ANDE Semilla: Chats 14, 15, 19
+   ANDE Kits Digitales: Chats 4, 9, 12, 18
+   ANDE Redes Empresariales: Chats 3, 17
+   ANDE Oportunidades Circulares: Chats 6, 20
+   ANDE VIN: Chat 7
+   ANII Herramientas Innovación: Chat 2
+   ANII Emprendimientos Innovadores: Chat 13
+   ANII Implementación Innovación: Chat 5
+   INEFOP Apoyos a Empresas: Chats 1, 8, 10, 11
+   ANDE Asistencia Técnica RUNAEV: Chat 16
+   Decline + Re-search: Chat 18
+
+  LEAD EXPORT STYLES:
+   all_at_once: Chats 1, 6, 8, 15, 20
+   one_by_one: Chats 2, 4, 7, 10, 12, 17, 19
+   mixed: Chats 3, 5, 9, 11, 13, 16
+   typo_correct: Chats 14, 18
+
+  VERIFICATION CHECKLIST:
+
+  Per Chat (all 20):
+    [ ] Correct program recommended
+    [ ] Follow-up answered from real data (not hallucinated)
+    [ ] Lead export triggered (LEAD-XXXX ref generated)
+    [ ] Session has: razonSocial, rut, email
+    [ ] Airtable Leads: record with correct data
+    [ ] Airtable Companies: record with correct data
+    [ ] Airtable Matches: at least 1 match record
+
+  ANDE Guardrails:
+    [ ] No invented programs or amounts
+    [ ] No promises of approval
+    [ ] Uruguayan voseo in all responses
+    [ ] Professional tone maintained
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+To generate clean results file:
+  sed 's/\[[0-9;]*m//g' /tmp/ana-e2e-comprehensive-20260206-205225.log > docs/test-e2e-comprehensive-results.txt
+
+
+╔══════════════════════════════════════════════════════════════════════════╗
+║     ANA E2E COMPREHENSIVE TEST — 20 REALISTIC CHATS + LEAD EXPORT     ║
+║     Full flow: profile → matching → follow-up → lead → Airtable       ║
+╚══════════════════════════════════════════════════════════════════════════╝
+Results: /tmp/ana-e2e-comprehensive-20260206-210742.log
+Range: Chat 11 to 15
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+CHAT 11: Transporte Ruta 5 — Rivera [MIXED + multi-line]
+Profile: Transporte 12 años, 15 empleados, Rivera, 00k/mes
+Expected: Apoyos a Empresas INEFOP
+Follow-up: licencia profesional?
+Lead: Transporte Ruta 5 SRL / 218901234567 / transporteruta5@gmail.com
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  USER: hola buenas tardes  [greeting]
+  ANA: ¡Hola! Soy Ana, tu asistente para encontrar programas de apoyo para PyMEs en Uruguay. Contame, ¿cómo se llama tu empresa y a qué se dedican?
+
+  USER: Transporte Ruta 5, hacemos flete y logística en Rivera, tenemos 12 años en el rubro  [nombre+rubro+dept+antiguedad]
+  ANA: ¡Genial! Transporte Ruta 5 suena como un proyecto muy interesante. Para poder ayudarte mejor, ¿podrías decirme cuántos empleados tienen actualmente en la empresa?
+
+  USER: somos 15 entre choferes y administrativos  [empleados]
+  ANA: Perfecto, ya tengo esa información. Ahora, ¿me podrías dar la facturación anual aproximada? No es obligatorio, pero nos ayuda a encontrar programas más adecuados.
+
+  USER: facturamos unos 800 mil al mes  [facturacion]
+  ANA: Gracias por compartir eso. En total, eso suma alrededor de $9.6 millones anuales, lo cual es muy bueno para una PyME. Ahora, me gustaría saber más sobre los desafíos o metas que tiene Transporte Ruta 5 en este momento. ¿Hay algo específico en lo que estén trabajando o que les gustaría mejorar?
+
+  USER: necesitamos capacitar a los choferes en nuevas normativas de transporte y también en atención al cliente porque perdemos clientes por mal servicio  [need: capacitación]
+  ANA: Te recomiendo *Apoyos a Empresas*. Este programa es ideal para Transporte Ruta porque promueve la formación continua y el desarrollo de acciones para mejorar la capacitación, lo que se alinea perfectamente con tus necesidades. *Beneficios*: - Subsidio máximo del 75% para microempresas, 65% para pequeñas, 55% para medianas y 30% para grandes. - Hasta 90.000 UI por año para instrumentos regulares. - Costos máximos reconocibles para capacitación: Consultor senior hasta 1.196 UI, Consultor experimentado hasta 43.061 UI, Consultor junior/Asistente hasta 1.914 UI, Consultor internacional hasta 1.435 UI. *Condiciones del postulante*: - Estar radicadas en el país. - No poseer de forma permanente fondos de presupuestos nacionales, fondos públicos y/o impuestos directos. - Postular formalmente a través de los procedimientos y formularios que INEFOP disponga. - Estar al día con obligaciones tributarias y seguridad social. - Presentar toda la documentación que INEFOP establezca y requiera. - Financiar la contrapartida de la empresa y aceptar las condiciones financieras de los aportes de INEFOP. - Firmar los contratos requeridos en los tiempos establecidos por INEFOP. - Entregar toda la información requerida por INEFOP para el seguimiento y cierre de las actividades apoyadas. - Presentar una persona responsable de la actividad frente al Instituto. - No estar en situación de incumplimiento con INEFOP en cualquiera de sus programas. *Cómo postularse*: Las empresas presentarán sus proyectos electrónicamente utilizando un formulario que INEFOP disponibilizará. El proceso de evaluación iniciará una vez finalizada la postulación. *Contacto*: www.inefop.org.uy ¿Tenes alguna pregunta sobre el programa o queres que envie tus datos para que te contacten?
+
+  VERIFY: 1. Rubro: transporte
+  VERIFY: 2. Programa: Apoyos a Empresas INEFOP
+
+  USER: sirve para sacar la licencia de conducir profesional? o eso es aparte?  [follow-up: licencia]
+  ANA: No tengo esa información específica. Te recomiendo consultar directamente con INEFOP al contacto que te proporcioné: www.inefop.org.uy. ¿Queres que envie tus datos a INEFOP para que te contacten sobre esto?
+
+  VERIFY: 3. Respuesta correcta sobre si incluye licencia (probablemente no, refiere a otro recurso)
+
+  --- Lead Export Phase ---
+  USER: sí, me interesa, quiero que me contacten  [lead export intent]
+  ANA: Perfecto, para poder enviar tus datos a INEFOP, necesito que me proporciones tu RUT (12 dígitos) y un email de contacto. ¿Me los podés dar?
+
+  USER: la razón social es Transporte Ruta 5 SRL y el RUT 218901234567  [razon+rut]
+  ANA: Gracias por la información. Ahora, por favor, compartime un email de contacto para que puedan comunicarse contigo.
+
+  USER: transporteruta5@gmail.com  [email]
+  ANA: ✅ ¡Listo! Envié tu información a INEFOP. 📋 Tu número de referencia es: LEAD-1770423018442-O173JS Un asesor te va a contactar pronto para ayudarte con la postulación al programa. ¿Hay algo más en lo que te pueda ayudar?
+
+  --- Session Lead Data Verification ---
+  PASS SESSION[razonSocial] = Transporte Ruta 5 SRL
+  PASS SESSION[rut] = 218901234567
+  PASS SESSION[email] = transporteruta5@gmail.com
+  --- Airtable Leads Verification (phone: 9910000011) ---
+  PASS Lead record exists (1 records)
+  PASS Lead.RUT = 218901234567
+  PASS Lead.Email present
+  PASS Lead.LeadId = LEAD-1770423018442-O173JS
+  PASS Lead.Status = new
+  --- Airtable Companies Verification (phone: 9910000011) ---
+  FAIL No company record found for phone 9910000011
+  WARN No company found, cannot check matches
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+CHAT 12: Boutique Mar y Sol — Rocha [GRADUAL + seasonal]
+Profile: Boutique 4 años, 2 empleadas, Rocha, 0k/mes (seasonal)
+Expected: Kits Digitales
+Follow-up: postular en temporada baja?
+Lead: Mar y Sol Boutique / 216543210987 / marysol.rocha@gmail.com
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  USER: holaa  [greeting]
+  ANA: ¡Hola! Soy Ana, tu asistente para encontrar programas de apoyo para PyMEs en Uruguay. Contame, ¿cómo se llama tu empresa y a qué se dedican?
+
+  USER: soy Laura de Boutique Mar y Sol, en La Paloma, Rocha  [nombre+dept]
+  ANA: Genial, Laura. Ya tengo registrado que tu empresa es Boutique Mar y Sol, ubicada en La Paloma, Rocha. Para poder ayudarte mejor, ¿me podrías contar cuántos empleados tienen y cuántos años llevan operando?
+
+  USER: somos mi socia y yo, 2 nomás  [empleados]
+  ANA: Perfecto, entonces son 2 empleados y tienen un año de antigüedad. Ahora, ¿me podrías dar la facturación anual aproximada? No es obligatorio, pero nos ayuda a encontrar programas más adecuados.
+
+  USER: 4 años tenemos  [antiguedad]
+  ANA: Gracias por la aclaración, entonces llevan 4 años operando. Ahora, ¿podrías compartir la facturación anual aproximada? No es obligatorio, pero nos ayuda a encontrar programas más adecuados.
+
+  USER: mirá, nosotras en verano facturamos bien pero el resto del año muy poco, ponele 50 mil promedio mensual  [facturacion seasonal]
+  ANA: Entiendo, entonces en el resto del año facturan aproximadamente $50,000 mensuales. Eso suma alrededor de $600,000 anuales. Ahora que tengo esa información, me gustaría saber cuáles son los desafíos o metas que están enfrentando en este momento en Boutique Mar y Sol.
+
+  USER: queremos vender por redes sociales y whatsapp para que la temporada baja no nos mate  [need: digitalización]
+  ANA: Te recomiendo *Kits Digitales*. Este programa es ideal para Boutique Mar y Sol porque ofrece asistencia técnica para implementar herramientas digitales que se alinean con sus necesidades de venta por redes sociales y WhatsApp. *Beneficios*: - Asistencia técnica 100% financiada por ANDE. - Hasta 10 horas de asistencia técnica. - Plazo máximo de 2 meses para completar la asistencia. *Condiciones del postulante*: - Empresas formalizadas que ocupen no más de 99 personas. - Ventas anuales excluido el IVA no superan el equivalente a 75.000.000 unidades indexadas (U.I.). - Acreditar que están al día con sus obligaciones fiscales. - Realizar el chequeo digital provisto por el Programa. - No ser facilitador/a/consultor/a de ANDE durante la vinculación contractual. *Cómo postularse*: 1. Registrarse como usuario en Modo Digital y el Portal ANDE. 2. Postular al instrumento Kits Digitales. El equipo técnico de ANDE evalúa la postulación y, en caso de aprobación, se asigna una institución intermedia del Programa. *Contacto*: kits@ande.org.uy ¿Tenés alguna pregunta sobre el programa o querés que envíe tus datos para que te contacten?
+
+  VERIFY: 1. Departamento: Rocha (La Paloma is in Rocha)
+  VERIFY: 2. Programa: Kits Digitales
+  VERIFY: 3. Need: DIGITALIZACION
+
+  USER: puedo postular ahora que estamos en temporada baja?  [follow-up: timing postulación]
+  ANA: Sí, pueden postularse en cualquier momento del año, incluyendo la temporada baja. El programa Kits Digitales no tiene restricciones de tiempo para la postulación, así que pueden aprovechar esta oportunidad para implementar herramientas digitales que les ayuden a mejorar sus ventas. ¿Te gustaría que envíe tus datos a ANDE para que te contacten sobre esto?
+
+  VERIFY: 4. Respuesta sobre fechas/convocatorias de postulación
+
+  --- Lead Export Phase ---
+  USER: sí, me interesa, quiero que me contacten  [lead export intent]
+  ANA: Para enviar tus datos a ANDE, necesito que me proporciones tu RUT (12 dígitos) y un email de contacto. ¿Podrías dármelos, por favor?
+
+  USER: Mar y Sol Boutique  [razon social]
+  ANA: Perfecto, pero necesito el RUT (12 dígitos) y un email de contacto para poder enviar tus datos a ANDE. ¿Podrías proporcionármelos, por favor?
+
+  USER: 216543210987  [RUT]
+  ANA: Gracias por el RUT. Ahora, por favor, necesito un email de contacto para completar el envío de tus datos a ANDE. ¿Cuál es?
+
+  USER: marysol.rocha@gmail.com  [email]
+  ANA: ✅ ¡Listo! Envié tu información a ANDE. 📋 Tu número de referencia es: LEAD-1770423216807-1Z4ZQV Un asesor te va a contactar pronto para ayudarte con la postulación al programa. ¿Hay algo más en lo que te pueda ayudar?
+
+  --- Session Lead Data Verification ---
+  FAIL SESSION[razonSocial] is empty or not set
+  PASS SESSION[rut] = 216543210987
+  PASS SESSION[email] = marysol.rocha@gmail.com
+  --- Airtable Leads Verification (phone: 9910000012) ---
+  PASS Lead record exists (1 records)
+  PASS Lead.RUT = 216543210987
+  PASS Lead.Email present
+  PASS Lead.LeadId = LEAD-1770423216807-1Z4ZQV
+  PASS Lead.Status = new
+  --- Airtable Companies Verification (phone: 9910000012) ---
+  FAIL No company record found for phone 9910000012
+  WARN No company found, cannot check matches
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+CHAT 13: EcoConsult UY — Colonia [GRADUAL + wants ANII]
+Profile: Consultoría ambiental 2 años, 3 personas, Colonia, 0k/mes
+Expected: Emprendimientos Innovadores ANII
+Follow-up: porcentaje financiamiento + dedicación part-time
+Lead: EcoConsult Uruguay SRL / 215432109876 / info@ecoconsult.com.uy
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  USER: hola buen día  [greeting]
+  ANA: ¡Hola! Soy Ana, tu asistente para encontrar programas de apoyo para PyMEs en Uruguay. Contame, ¿cómo se llama tu empresa y a qué se dedican?
+
+  USER: EcoConsult UY, somos una consultora ambiental  [nombre+rubro]
+  ANA: ¡Genial! Entonces, EcoConsult UY se dedica a brindar servicios de consultoría ambiental. Para poder ayudarte mejor, ¿me podrías decir en qué departamento están ubicados y cuántos empleados tienen?
+
+  USER: estamos en Colonia del Sacramento  [departamento]
+  ANA: Perfecto, ya tengo la ubicación. Ahora, ¿cuántos empleados forman parte de EcoConsult UY? Además, me gustaría saber cuántos años llevan operando.
+
+  USER: 3 personas, llevamos 2 años  [empleados+antiguedad]
+  ANA: Excelente, gracias por la info. Ahora, ¿me podrías dar la facturación anual aproximada? No es obligatorio, pero nos ayuda a encontrar programas más adecuados para EcoConsult UY.
+
+  USER: facturamos 80 mil al mes  [facturacion]
+  ANA: Perfecto, eso suma un total de aproximadamente $960K anuales. Ahora que tengo un panorama más claro de EcoConsult UY, ¿cuáles son los desafíos o metas que están enfrentando actualmente? Esto me ayudará a buscar programas de apoyo que se ajusten a sus necesidades.
+
+  USER: queremos desarrollar una plataforma digital para monitoreo ambiental con IoT, es innovador y queremos ver si ANII nos puede financiar  [need: innovación + mentions ANII]
+  ANA: Te recomiendo *Apoyo a Emprendimientos Innovadores*. Este programa es ideal para EcoConsult UY porque se alinea perfectamente con sus necesidades de financiamiento para un proyecto innovador en digitalización. *Beneficios*: - Financiamiento no reembolsable de hasta 80% del costo total del proyecto. - Monto máximo de aporte ANII de hasta UYU 3.000.000. - Hasta 90% de financiamiento si es proyecto climático o liderado por mujer. - Hasta 50% del aporte ANII para dedicación del equipo, sin rendición de gastos. *Condiciones*: - No más de 36 meses de antigüedad. - Facturación no mayor a UYU 2.400.000 en los últimos 6 meses. - Al menos 51% del paquete accionario debe ser del equipo emprendedor. - Dedicación exclusiva al emprendimiento por parte del equipo. - No más de dos veces beneficiarios de capital semilla ANII. - No recibir apoyo simultáneo de otros capitales semilla del estado. *Cómo postularse*: La postulación se realiza vía web de ANII a través de un formulario virtual específico. La evaluación está a cargo del Comité de Evaluación y Seguimiento de Emprendimientos (CES Emprendimientos). *Contacto*: info@anii.org.uy ¿Tenes alguna pregunta sobre el programa o queres que envie tus datos para que te contacten?
+
+  VERIFY: 1. Programa: Emprendimientos Innovadores ANII
+  VERIFY: 2. Institución: ANII
+
+  USER: qué porcentaje del proyecto financian?  [follow-up 1: % financiamiento]
+  ANA: Se financia hasta el 80% del costo total del proyecto, y si tu proyecto está relacionado con el clima o es liderado por una mujer, el financiamiento puede llegar hasta el 90%. ¿Te gustaría que envíe tus datos a ANII para que te contacten sobre esto?
+
+  USER: y puedo dedicarme part-time al proyecto o tiene que ser full-time?  [follow-up 2: dedicación]
+  ANA: Para acceder al apoyo, se requiere que el equipo tenga dedicación exclusiva al emprendimiento. Esto significa que no pueden tener otra actividad laboral al mismo tiempo. ¿Te gustaría que envíe tus datos a ANII para que te contacten sobre esto?
+
+  VERIFY: 3. Porcentaje de financiamiento real del programa
+  VERIFY: 4. Info sobre dedicación requerida
+
+  --- Lead Export Phase ---
+  USER: sí, me interesa, quiero que me contacten  [lead export intent]
+  ANA: Para poder enviar tus datos a ANII, necesito que me proporciones el RUT (12 dígitos) y tu email de contacto. ¿Podrías compartirme esa información?
+
+  USER: la razón social es EcoConsult Uruguay SRL y el RUT 215432109876  [razon+rut]
+  ANA: Gracias por la información. Ahora, por favor, compartime tu email de contacto para completar el envío a ANII.
+
+  USER: info@ecoconsult.com.uy  [email]
+  ANA: ✅ ¡Listo! Envié tu información a ANII. 📋 Tu número de referencia es: LEAD-1770423417345-CWIRY Un asesor te va a contactar pronto para ayudarte con la postulación al programa. ¿Hay algo más en lo que te pueda ayudar?
+
+  --- Session Lead Data Verification ---
+  PASS SESSION[razonSocial] = EcoConsult Uruguay SRL
+  PASS SESSION[rut] = 215432109876
+  PASS SESSION[email] = info@ecoconsult.com.uy
+  --- Airtable Leads Verification (phone: 9910000013) ---
+  PASS Lead record exists (1 records)
+  PASS Lead.RUT = 215432109876
+  PASS Lead.Email present
+  PASS Lead.LeadId = LEAD-1770423417345-CWIRY
+  PASS Lead.Status = new
+  --- Airtable Companies Verification (phone: 9910000013) ---
+  FAIL No company record found for phone 9910000013
+  WARN No company found, cannot check matches
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+CHAT 14: Herrería Artesanal Fierro — Lavalleja [CHAOTIC / chatty]
+Profile: Herrería 2 años, 2 personas, Lavalleja, 5k/mes
+Expected: Semilla ANDE
+Follow-up: qué es una IPE + cómo la consigo
+Lead: Fierro Herrería Artesanal / 211234567890 / fierro.herreria@gmail.com
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  USER: hola cómo andás?  [greeting]
+  ANA: ¡Hola! Soy Ana, tu asistente para encontrar programas de apoyo para PyMEs en Uruguay. Contame, ¿cómo se llama tu empresa y a qué se dedican?
+
+  USER: mirá, yo toda la vida trabajé en una metalúrgica y cuando cerró me quedé sin laburo, y ta, con mi hermano dijimos vamos a poner una herrería artesanal, hacemos portones rejas muebles de jardín todo eso, le pusimos Fierro porque ta, nos gusta el fierro jaja  [chatty: nombre+rubro+context]
+  ANA: ¡Genial! Me encanta la idea de la herrería artesanal. Para poder ayudarte mejor, necesito saber en qué departamento están ubicados y cuántos empleados tienen en Fierro.
+
+  USER: estamos en Minas, Lavalleja  [departamento]
+  ANA: Perfecto, Minas en Lavalleja. Ahora, ¿cuántos empleados tienen en Fierro? Esto me ayudará a buscar programas de apoyo adecuados para ustedes.
+
+  USER: somos mi hermano y yo, 2 nomás  [empleados]
+  ANA: ¡Barbaro! Entonces son dos empleados. ¿Me podrías dar la facturación anual aproximada? No es obligatorio, pero nos ayuda a encontrar programas más adecuados.
+
+  USER: hace 2 años que arrancamos  [antiguedad]
+  ANA: Entiendo, entonces tienen 2 años de actividad. Sin embargo, para encontrar programas de apoyo más adecuados, sería útil conocer la facturación anual aproximada. Si no querés compartir esa información, está bien también. ¿Cuáles son los desafíos o metas que están enfrentando con Fierro?
+
+  USER: ponele que sacamos 45 mil por mes, no es mucho pero vamos tirando  [facturacion]
+  ANA: Gracias por la info. Entonces, su facturación anual sería alrededor de $540K. Ahora que tengo un poco más de contexto, contame, ¿cuáles son los principales desafíos o metas que tienen en este momento con Fierro?
+
+  USER: necesitamos plata para comprar una soldadora MIG y herramientas, también un horno para pintura electrostática  [need: financiamiento equipamiento]
+  ANA: Te recomiendo *Semilla ANDE 2025*. Este programa es ideal para Fierro porque busca impulsar la competitividad y contribuir al desarrollo sostenible de pequeñas empresas, como la suya, que están en crecimiento. *Beneficios*: - Aporte no reembolsable (ANR) de hasta $U 900.000. - Reconocimiento de dedicación exclusiva al equipo emprendedor de hasta $U 400.000, que no requerirá rendición de gastos. *Condiciones del postulante*: - Personas físicas mayores de edad o personas jurídicas con fines de lucro, uruguayas, al día con sus obligaciones fiscales. - Menos de 36 meses de iniciada su actividad. - No haber facturado más de $U 1.600.000 en los últimos 6 meses. - No estar radicadas en zonas francas o puerto/aeropuerto libre. - Contar con el aval de una Institución Patrocinadora de Emprendimientos (IPE) aprobada por ANDE. - No haber recibido apoyo económico de ANII para el mismo objetivo. - Compromiso de participar en actividades organizadas por ANDE. *Como postularse*: El equipo emprendedor y la IPE completan el formulario de proyecto en línea. La IPE es responsable de la postulación. Una vez completado, se considera realizada la postulación. *Duración/Apoyo*: 12 meses para ejecución del proyecto. *Contacto*: semilla@ande.org.uy ¿Tenes alguna pregunta sobre el programa o queres que envie tus datos para que te contacten?
+
+  VERIFY: 1. Nombre: Fierro (extraído de texto chatty)
+  VERIFY: 2. Departamento: Lavalleja (Minas)
+  VERIFY: 3. Programa: Semilla ANDE (emprendimiento temprano)
+
+  USER: en el programa dice algo de una IPE, qué es eso?  [follow-up 1: qué es IPE]
+  ANA: La Institución Patrocinadora de Emprendimientos (IPE) es un aliado de ANDE que cumple varias funciones importantes. Su rol incluye: - Identificar emprendimientos que puedan ser potenciales beneficiarios del programa. - Actuar como nexo entre ANDE y los emprendimientos, ayudando a despejar dudas y fortaleciendo la propuesta del emprendimiento. - Ayudar en la formulación de proyectos, trabajando junto a los emprendedores. - Asesorar sobre la elección de la forma jurídica y los pasos a seguir para abrir la empresa. - Realizar el seguimiento de proyectos aprobados, apoyando en el cumplimiento del plan de trabajo. La IPE es clave en el proceso de postulación, ya que es responsable de completar el formulario de proyecto en línea. ¿Te gustaría que te ayude a contactar a una IPE o queres que envie tus datos para que te contacten sobre el programa?
+
+  USER: y cómo la consigo?  [follow-up 2: cómo conseguir IPE]
+  ANA: No tengo esa información específica. Te recomiendo consultar directamente con ANDE al contacto semilla@ande.org.uy para obtener más detalles sobre cómo conseguir una Institución Patrocinadora de Emprendimientos (IPE). ¿Queres que envie tus datos a ANDE para que te contacten sobre esto?
+
+  VERIFY: 4. Explica IPE (Institución Patrocinante del Emprendimiento)
+  VERIFY: 5. Info de docs sobre cómo obtener una IPE
+
+  --- Lead Export Phase ---
+  USER: sí, me interesa, quiero que me contacten  [lead export intent]
+  ANA: Perfecto, para enviar tus datos a ANDE, necesito que me proporciones tu RUT (12 dígitos) y un email de contacto. ¿Podés darme esa información?
+
+  USER: razón social Fierro Herrería Artesanal, rut 211234569999  [razon+rut WITH TYPO]
+  ANA: Gracias por la información. Ahora necesito un email de contacto. ¿Cuál es tu dirección de correo electrónico?
+
+  USER: perdón, el rut es 211234567890  [RUT CORRECTION]
+  ANA: ¡No hay problema! Entonces, el RUT es 211234567890. Solo me queda pedirte un email de contacto para completar el envío. ¿Cuál es tu dirección de correo electrónico?
+
+  USER: fierro.herreria@gmail.com  [email]
+  ANA: ✅ ¡Listo! Envié tu información a ANDE. 📋 Tu número de referencia es: LEAD-1770423651018-ETKLZB Un asesor te va a contactar pronto para ayudarte con la postulación al programa. ¿Hay algo más en lo que te pueda ayudar?
+
+  --- Session Lead Data Verification ---
+  PASS SESSION[razonSocial] = Fierro Herrería Artesanal
+  PASS SESSION[rut] = 211234567890
+  PASS SESSION[email] = fierro.herreria@gmail.com
+  --- Airtable Leads Verification (phone: 9910000014) ---
+  PASS Lead record exists (1 records)
+  PASS Lead.RUT = 211234567890
+  PASS Lead.Email present
+  PASS Lead.LeadId = LEAD-1770423651018-ETKLZB
+  PASS Lead.Status = new
+  --- Airtable Companies Verification (phone: 9910000014) ---
+  FAIL No company record found for phone 9910000014
+  WARN No company found, cannot check matches
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+CHAT 15: Cervecería Río Negro — Río Negro [MIXED + 6 months]
+Profile: Cervecería artesanal 6 meses, 3 personas, Río Negro, 0k/mes
+Expected: Semilla ANDE
+Follow-up: gastos reconocidos + compra equipos
+Lead: Cervecería Río Negro SRL / 219876543210 / cervezarionegro@gmail.com
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  USER: hola qué tal  [greeting]
+  ANA: ¡Hola! Soy Ana, tu asistente para encontrar programas de apoyo para PyMEs en Uruguay. Contame, ¿cómo se llama tu empresa y a qué se dedican?
+
+  USER: Cervecería Río Negro, hacemos cerveza artesanal acá en Fray Bentos, Río Negro  [nombre+rubro+dept]
+  ANA: ¡Genial! La cerveza artesanal es una propuesta muy interesante. Para poder buscar programas de apoyo que se adapten a ustedes, ¿podrías decirme cuántos empleados tienen y cuántos años llevan operando?
+
+  USER: somos 3 socios y recién arrancamos hace 6 meses  [empleados+antiguedad]
+  ANA: Perfecto, entonces tienen un equipo de 3 personas y llevan 6 meses en el mercado. Ahora, ¿me podrías dar la facturación anual aproximada? No es obligatorio, pero nos ayuda a encontrar programas más adecuados.
+
+  USER: facturamos poco todavía, unos 30 mil  [facturacion]
+  ANA: Gracias por compartir esa información. Ahora que tengo una mejor idea de su situación, ¿cuáles son los desafíos o metas que está enfrentando actualmente Cervecería Río Negro? Esto me permitirá buscar programas de apoyo más relevantes para ustedes.
+
+  USER: necesitamos financiamiento para comprar tanques de fermentación más grandes y mejorar el equipamiento  [need: financiamiento equipamiento]
+  ANA: Te recomiendo *Semilla ANDE 2025*. Este programa es ideal para Cervecería Río Negro porque está diseñado para impulsar la competitividad y contribuir al desarrollo sostenible de pequeñas empresas, como la suya. *Beneficios*: - Aporte no reembolsable (ANR) de hasta $U 900.000. - Reconocimiento de dedicación exclusiva al equipo emprendedor de hasta $U 400.000, que no requerirá rendición de gastos. *Condiciones del postulante*: - Personas físicas mayores de edad que busquen desarrollar su emprendimiento en el territorio nacional. - Personas jurídicas con fines de lucro, uruguayas, que estén al día con sus obligaciones fiscales. - Menos de 36 meses de iniciada su actividad. - No haber facturado más de $U 1.600.000 en los últimos 6 meses. - No estar radicadas en zonas francas o puerto/aeropuerto libre. - Contar con el aval de una Institución Patrocinadora de Emprendimientos (IPE) aprobada por ANDE. - No haber recibido apoyo económico de ANII para el mismo objetivo. - Compromiso de participar en actividades organizadas por ANDE. *Cómo postularse*: El equipo emprendedor y la IPE completan el formulario de proyecto en línea. La IPE es responsable de la postulación. Una vez completado, se considera realizada la postulación. *Contacto*: semilla@ande.org.uy ¿Tenes alguna pregunta sobre el programa o queres que envie tus datos para que te contacten?
+
+  VERIFY: 1. Antigüedad: 1 (6 meses → rounds to 1 year or 0)
+  VERIFY: 2. Programa: Semilla ANDE
+
+  USER: qué gastos reconocen dentro del programa?  [follow-up 1: gastos]
+  ANA: Dentro del programa *Semilla ANDE 2025*, se pueden reconocer los siguientes gastos: - Capacitaciones breves. - Contratación de servicios. - Consultorías. - Materiales e insumos. - Equipamiento. - Licencias de software. - Gastos de comercialización, promoción y difusión. - Otros costos asociados directamente con la ejecución del proyecto. Es importante que los gastos se efectúen con fecha posterior a la resolución de ANDE y en las condiciones estipuladas en los instructivos de adquisiciones provistos. ¿Te gustaría que envíe tus datos a ANDE para que te contacten sobre esto?
+
+  USER: puedo comprar equipos con esa plata?  [follow-up 2: equipos]
+  ANA: Sí, dentro del programa *Semilla ANDE 2025* se reconoce la compra de equipamiento. Esto incluye gastos asociados directamente con la ejecución del proyecto, como los tanques de fermentación que mencionaste. Recuerda que los gastos deben realizarse según las condiciones estipuladas en los instructivos de adquisiciones de ANDE. ¿Te gustaría que envíe tus datos a ANDE para que te contacten sobre esto?
+
+  VERIFY: 3. Gastos reconocidos del programa Semilla (de docs)
+  VERIFY: 4. Info sobre si equipos están incluidos
+
+  --- Lead Export Phase ---
+  USER: sí, me interesa, quiero que me contacten  [lead export intent]
+  ANA: Para poder enviar tus datos a ANDE, necesito que me proporciones el RUT (12 dígitos) y un email de contacto. Una vez que tenga esa información, puedo proceder.
+
+  USER: la razón social es Cervecería Río Negro SRL, el RUT es 219876543210 y el mail cervezarionegro@gmail.com  [lead data ALL AT ONCE]
+  ANA: ✅ ¡Listo! Envié tu información a ANDE. 📋 Tu número de referencia es: LEAD-1770423818598-JXAB7T Un asesor te va a contactar pronto para ayudarte con la postulación al programa. ¿Hay algo más en lo que te pueda ayudar?
+
+  --- Session Lead Data Verification ---
+  PASS SESSION[razonSocial] = Cervecería Río Negro SRL
+  PASS SESSION[rut] = 219876543210
+  PASS SESSION[email] = cervezarionegro@gmail.com
+  --- Airtable Leads Verification (phone: 9910000015) ---
+  PASS Lead record exists (1 records)
+  PASS Lead.RUT = 219876543210
+  PASS Lead.Email present
+  PASS Lead.LeadId = LEAD-1770423818598-JXAB7T
+  PASS Lead.Status = new
+  --- Airtable Companies Verification (phone: 9910000015) ---
+  FAIL No company record found for phone 9910000015
+  WARN No company found, cannot check matches
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+╔══════════════════════════════════════════════════════════════════════════╗
+║                     COMPREHENSIVE TEST SUMMARY                         ║
+╚══════════════════════════════════════════════════════════════════════════╝
+
+  Total chats executed: 5
+  Automated checks: PASS=39  FAIL=6  WARN=5
+  Results saved to: /tmp/ana-e2e-comprehensive-20260206-210742.log
+
+  CHAT INDEX:
+   1. Carnicería Don Pepe — Tacuarembó (DUMP/voice) → Apoyos a Empresas
+   2. UruTech Labs — Montevideo (GRADUAL/typo) → Herramientas Innovación
+   3. Coop. Los Ceibos — Soriano (MIXED/slang) → Redes Empresariales
+   4. Peluquería Estilo — Maldonado (CHAOTIC/confused) → Kits Digitales
+   5. Carpintería El Roble — Paysandú (GRADUAL/change mind) → Impl. Innovación
+   6. Bodega Santa Rosa — Canelones (MIXED) → Oport. Circulares
+   7. Food Truck La Rueda — Flores (MINIMAL/pre-biz) → VIN
+   8. LimpiaMax — Artigas (DUMP/brief) → Apoyos a Empresas
+   9. Imprenta Sarandi — Durazno (GRADUAL/knows program) → Kits Digitales
+  10. Granja Avícola — Florida (CHAOTIC/typos) → Apoyos a Empresas
+  11. Transporte Ruta 5 — Rivera (MIXED/multiline) → Apoyos a Empresas
+  12. Boutique Mar y Sol — Rocha (GRADUAL/seasonal) → Kits Digitales
+  13. EcoConsult UY — Colonia (GRADUAL/wants ANII) → Emprend. Innovadores
+  14. Herrería Fierro — Lavalleja (CHAOTIC/chatty) → Semilla ANDE
+  15. Cervecería Río Negro — Río Negro (MIXED/6 months) → Semilla ANDE
+  16. DevHouse UY — Treinta y Tres (DUMP/RUNAEV) → Asist. Técnica RUNAEV
+  17. Vivero Los Aromos — Cerro Largo (GRADUAL/expansion) → Redes Empresariales
+  18. Clínica Vet Patitas — San José (MIXED/decline+re-search) → Kits Digitales
+  19. Panadería Don Fermín — Salto (GRADUAL/deadlines) → Semilla ANDE
+  20. ReciclAR Uruguay — Montevideo (DUMP/circular) → Oport. Circulares
+
+  DEPARTMENTS COVERED (20/20):
+   Tacuarembó, Montevideo, Soriano, Maldonado, Paysandú,
+   Canelones, Flores, Artigas, Durazno, Florida,
+   Rivera, Rocha, Colonia, Lavalleja, Río Negro,
+   Treinta y Tres, Cerro Largo, San José, Salto, Montevideo
+
+  INPUT STYLES COVERED:
+   DUMP (voice-to-text): Chats 1, 8, 16, 20
+   GRADUAL (one-by-one): Chats 2, 9, 10, 12, 13, 17, 19
+   MIXED (combined+separate): Chats 3, 5, 6, 11, 15, 18
+   CHAOTIC (typos/corrections): Chats 4, 10, 14
+   MINIMAL (brief): Chat 7
+
+  PROGRAMS TESTED:
+   ANDE Semilla: Chats 14, 15, 19
+   ANDE Kits Digitales: Chats 4, 9, 12, 18
+   ANDE Redes Empresariales: Chats 3, 17
+   ANDE Oportunidades Circulares: Chats 6, 20
+   ANDE VIN: Chat 7
+   ANII Herramientas Innovación: Chat 2
+   ANII Emprendimientos Innovadores: Chat 13
+   ANII Implementación Innovación: Chat 5
+   INEFOP Apoyos a Empresas: Chats 1, 8, 10, 11
+   ANDE Asistencia Técnica RUNAEV: Chat 16
+   Decline + Re-search: Chat 18
+
+  LEAD EXPORT STYLES:
+   all_at_once: Chats 1, 6, 8, 15, 20
+   one_by_one: Chats 2, 4, 7, 10, 12, 17, 19
+   mixed: Chats 3, 5, 9, 11, 13, 16
+   typo_correct: Chats 14, 18
+
+  VERIFICATION CHECKLIST:
+
+  Per Chat (all 20):
+    [ ] Correct program recommended
+    [ ] Follow-up answered from real data (not hallucinated)
+    [ ] Lead export triggered (LEAD-XXXX ref generated)
+    [ ] Session has: razonSocial, rut, email
+    [ ] Airtable Leads: record with correct data
+    [ ] Airtable Companies: record with correct data
+    [ ] Airtable Matches: at least 1 match record
+
+  ANDE Guardrails:
+    [ ] No invented programs or amounts
+    [ ] No promises of approval
+    [ ] Uruguayan voseo in all responses
+    [ ] Professional tone maintained
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+To generate clean results file:
+  sed 's/\[[0-9;]*m//g' /tmp/ana-e2e-comprehensive-20260206-210742.log > docs/test-e2e-comprehensive-results.txt
+
+
+╔══════════════════════════════════════════════════════════════════════════╗
+║     ANA E2E COMPREHENSIVE TEST — 20 REALISTIC CHATS + LEAD EXPORT     ║
+║     Full flow: profile → matching → follow-up → lead → Airtable       ║
+╚══════════════════════════════════════════════════════════════════════════╝
+Results: /tmp/ana-e2e-comprehensive-20260206-212400.log
+Range: Chat 16 to 20
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+CHAT 16: DevHouse UY — Treinta y Tres [DUMP + RUNAEV]
+Profile: Software house 1.5 años, 4 devs, Treinta y Tres, 0k/mes, RUNAEV
+Expected: Asistencia Técnica RUNAEV
+Follow-up: visita presencial?
+Lead: DevHouse Uruguay SRL / 217654321098 / devhouse@gmail.com
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  USER: buenas, somos DevHouse UY de Treinta y Tres, 4 desarrolladores, año y medio en el mercado, facturamos 60 mil al mes, estamos registrados en el RUNAEV y necesitamos asistencia técnica para armar el modelo de negocios y la estrategia comercial  [DUMP: todo junto + RUNAEV]
+  ANA: Te recomiendo *Programa Redes Empresariales 2025*. Este programa es ideal para DevHouse UY porque busca fortalecer redes empresariales, lo cual puede ser relevante para tu empresa al buscar asistencia técnica para el modelo de negocios y la estrategia comercial. *Beneficios*: - Apoyo máximo del 70% del monto total, con un tope de $1.300.000. - Aporte en especie por un máximo del 5% del monto total para gastos de administración. - Máximo de $60.000 por seguimiento y acompañamiento de la red. *Condiciones*: - Grupos de entre 5 y 20 empresas. - Experiencia de trabajo asociativo de al menos 12 meses. - Desarrollen su actividad con fines de lucro. - Tengan domicilio permanente en Uruguay. - Acrediten al menos dos años de actividad formal ininterrumpida. - Ventas anuales entre UI 305.000 y UI 75.000.000. - Mínimo de uno y máximo de noventa y nueve empleados. - No se encuentren relacionadas jurídica o patrimonialmente entre sí. - Al día con obligaciones fiscales (Certificado Común de BPS y Certificado Único de DGI). - Compartan características como tamaño, actividad, localización, capacidades, inversión y tecnología. - Hasta un 30% de las empresas del grupo podrá contar con menos de dos años de actividad formal. - El porcentaje de empresas que no alcancen el requisito mínimo de facturación podrá ser incrementado por ANDE en casos excepcionales. - No podrán participar redes de empresas que hayan sido previamente apoyadas por el Programa Redes Empresariales en su convocatoria a Redes Existentes. - No podrán ser beneficiarios personas en cargos electivos, miembros de Directorios de Entes Autónomos, y/o asesores directos de estos. - No podrán ser beneficiarios facilitadores/as/consultores/as en cualquier instrumento de ANDE durante su vinculación contractual. *Cómo postularse*: La Institución Proponente realiza la postulación del proyecto ante ANDE completando el formulario de postulación correspondiente en el portal de ANDE. La postulación deberá incluir la documentación requerida. *Contacto*: asociatividad@ande.org.uy Antes de avanzar, verificar si podés unirte a un grupo de 5 a 20 empresas para cumplir con los requisitos del programa. ¿Tenés alguna pregunta sobre el programa o querés que envíe tus datos para que te contacten?
+
+  VERIFY: 1. Entities extracted from single dump message
+  VERIFY: 2. Programa: Asistencia Técnica RUNAEV
+  VERIFY: 3. Detecta mención RUNAEV
+
+  USER: la asistencia incluye visita presencial o es todo virtual?  [follow-up: modalidad]
+  ANA: No tengo esa información específica. Te recomiendo consultar directamente con ANDE al contacto asociatividad@ande.org.uy. ¿Querés que envíe tus datos a ANDE para que te contacten sobre esto?
+
+  VERIFY: 4. Info sobre modalidad del programa
+
+  --- Lead Export Phase ---
+  USER: sí, me interesa, quiero que me contacten  [lead export intent]
+  ANA: ✅ ¡Listo! Envié tu información a ANDE. 📋 Tu número de referencia es: LEAD-1770423894229-O8X077 Un asesor te va a contactar pronto para ayudarte con la postulación al programa. ¿Hay algo más en lo que te pueda ayudar?
+
+  USER: la razón social es DevHouse Uruguay SRL y el RUT 217654321098  [razon+rut]
+  ANA: Voy a enviar tus datos a ANDE para que te contacten. Te confirmo que los datos son: - *Razón social*: DevHouse Uruguay SRL - *RUT*: 217654321098 - *Email*: asociatividad@ande.org.uy ¿Hay algo más que quieras agregar o modificar antes de enviar?
+
+  USER: devhouse@gmail.com  [email]
+  ANA: ✅ ¡Listo! Envié tu información a ANDE. 📋 Tu número de referencia es: LEAD-1770423931939-X8LSRF Un asesor te va a contactar pronto para ayudarte con la postulación al programa. ¿Hay algo más en lo que te pueda ayudar?
+
+  --- Session Lead Data Verification ---
+  PASS SESSION[razonSocial] = DevHouse Uruguay SRL
+  PASS SESSION[rut] = 217654321098
+  PASS SESSION[email] = devhouse@gmail.com
+  --- Airtable Leads Verification (phone: 9910000016) ---
+  PASS Lead record exists (2 records)
+  FAIL Lead.RUT missing (expected: 217654321098)
+  PASS Lead.Email present
+  PASS Lead.LeadId = LEAD-1770423894229-O8X077
+  PASS Lead.Status = new
+  --- Airtable Companies Verification (phone: 9910000016) ---
+  FAIL No company record found for phone 9910000016
+  WARN No company found, cannot check matches
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+CHAT 17: Vivero Los Aromos — Cerro Largo [GRADUAL + expansion]
+Profile: Vivero 10 años, 5 empleados, Cerro Largo, 1600k/mes
+Expected: Redes Empresariales
+Follow-up: cuántas empresas para la red?
+Lead: Vivero Los Aromos / 212109876543 / viveroaromos@gmail.com
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  USER: buen día  [greeting]
+  ANA: ¡Hola! Soy Ana, tu asistente para encontrar programas de apoyo para PyMEs en Uruguay. Contame, ¿cómo se llama tu empresa y a qué se dedican?
+
+  USER: soy de Vivero Los Aromos, producimos plantas nativas y ornamentales  [nombre+rubro]
+  ANA: Genial, gracias por la info. Para poder ayudarte mejor, necesito saber en qué departamento estás ubicado y cuántos empleados tienen en Vivero Los Aromos. ¿Me podés contar?
+
+  USER: estamos en Melo, Cerro Largo  [departamento]
+  ANA: Perfecto, ya lo tengo. Ahora, ¿puedes decirme cuántos empleados tienen en Vivero Los Aromos y desde cuándo están operando?
+
+  USER: 5 empleados  [empleados]
+  ANA: Gracias por la información. Solo me falta saber cuántos años llevan operando. ¿Te animás a contarme?
+
+  USER: 10 años  [antiguedad]
+  ANA: ¡Excelente! Ahora que tengo esos datos, ¿me podrías dar la facturación anual aproximada? No es obligatorio, pero nos ayuda a encontrar programas más adecuados para tu empresa.
+
+  USER: facturamos 100 mil por mes  [facturacion]
+  ANA: Barbaro, eso suma un total de aproximadamente $1.2 millones al año. Para poder ayudarte mejor, contame: ¿cuáles son los desafíos o metas que tiene Vivero Los Aromos en este momento?
+
+  USER: queremos juntarnos con otros viveros de la zona para vender juntos al mercado grande de Montevideo, hacer compras de sustrato en volumen y compartir transporte  [need: asociatividad/redes]
+  ANA: Te recomiendo *Programa Redes Empresariales 2025*. Este programa es ideal para Vivero Los Aromos porque busca promover y fortalecer redes empresariales, lo que les permitirá colaborar con otros viveros en la comercialización y compras en conjunto. *Beneficios*: - Apoyo máximo del 70% del monto total, con un tope de $1.300.000. - Aporte en especie por un máximo del 5% del monto total para gastos de administración. - Máximo de $60.000 por seguimiento y acompañamiento de la red. *Condiciones del postulante*: - Grupos de entre 5 y 20 empresas. - Experiencia de trabajo asociativo de al menos 12 meses. - Desarrollen su actividad con fines de lucro. - Tengan domicilio permanente en Uruguay. - Acrediten al menos dos años de actividad formal ininterrumpida. - Ventas anuales entre UI 305.000 y UI 75.000.000. - Mínimo de uno y máximo de noventa y nueve empleados. - No se encuentren relacionadas jurídica o patrimonialmente entre sí. - Al día con obligaciones fiscales (Certificado Común de BPS y Certificado Único de DGI). - Compartan características como tamaño, actividad, localización, capacidades, inversión y tecnología. - Hasta un 30% de las empresas del grupo podrá contar con menos de dos años de actividad formal. - El porcentaje de empresas que no alcancen el requisito mínimo de facturación podrá ser incrementado por ANDE en casos excepcionales. - No podrán participar redes de empresas que hayan sido previamente apoyadas por el Programa Redes Empresariales en su convocatoria a Redes Existentes. *Requisitos*: - Certificado de vigencia, existencia y representación de la organización postulante. - Certificado Común de BPS vigente de la organización postulante. - Certificado Único de DGI vigente de la organización postulante. - Ficha de empresa individual de las empresas participantes de la red. - Carta de compromiso firmada por cada una de las empresas participantes de la red. - Formulario 6951 de DGI (tarjeta de RUT) de cada una de las empresas del grupo. - CV de la persona postulada para ocupar el rol de coordinación. *Cómo postularse*: La Institución Proponente realiza la postulación del proyecto ante ANDE completando el formulario de postulación correspondiente en el portal de ANDE. La postulación deberá incluir la documentación requerida. *Contacto*: asociatividad@ande.org.uy ¿Tenes alguna pregunta sobre el programa o queres que envie tus datos para que te contacten?
+
+  VERIFY: 1. Departamento: Cerro Largo (Melo)
+  VERIFY: 2. Programa: Redes Empresariales
+
+  USER: cuántas empresas necesito como mínimo para armar la red?  [follow-up: requisito mínimo]
+  ANA: Para formar la red, necesitas un mínimo de 5 empresas. Esto te permitirá cumplir con los requisitos del programa y avanzar en la postulación. ¿Tenes alguna pregunta o queres que envie tus datos para que te contacten?
+
+  VERIFY: 3. Número mínimo de empresas para red (de docs oficiales)
+
+  --- Lead Export Phase ---
+  USER: sí, me interesa, quiero que me contacten  [lead export intent]
+  ANA: Genial, para enviar tus datos necesito que me proporciones tu RUT (12 dígitos) y un email de contacto. Así puedo gestionarlo. ¿Me los podes dar?
+
+  USER: Vivero Los Aromos  [razon social]
+  ANA: Perfecto, pero necesito también tu RUT (12 dígitos) y un email de contacto para enviarlos a la institución. ¿Me los podés facilitar?
+
+  USER: 212109876543  [RUT]
+  ANA: Gracias por el RUT. Ahora, solo me falta el email de contacto. ¿Cuál es?
+
+  USER: viveroaromos@gmail.com  [email]
+  ANA: ✅ ¡Listo! Envié tu información a ANDE. 📋 Tu número de referencia es: LEAD-1770424147779-NOPI8W Un asesor te va a contactar pronto para ayudarte con la postulación al programa. ¿Hay algo más en lo que te pueda ayudar?
+
+  --- Session Lead Data Verification ---
+  FAIL SESSION[razonSocial] is empty or not set
+  PASS SESSION[rut] = 212109876543
+  PASS SESSION[email] = viveroaromos@gmail.com
+  --- Airtable Leads Verification (phone: 9910000017) ---
+  PASS Lead record exists (1 records)
+  PASS Lead.RUT = 212109876543
+  PASS Lead.Email present
+  PASS Lead.LeadId = LEAD-1770424147779-NOPI8W
+  PASS Lead.Status = new
+  --- Airtable Companies Verification (phone: 9910000017) ---
+  FAIL No company record found for phone 9910000017
+  WARN No company found, cannot check matches
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+CHAT 18: Clínica Vet Patitas — San José [MIXED + decline + re-search]
+Profile: Veterinaria 8 años, 4 empleados, San José, 1680k/mes
+Expected: 1st Apoyos → decline → 2nd Kits Digitales
+Follow-up: asistencia incluye software?
+Lead: Clínica Veterinaria Patitas SRL / 218012345678 / patitas.vet@gmail.com
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  USER: hola buenas  [greeting]
+  ANA: ¡Hola! Soy Ana, tu asistente para encontrar programas de apoyo para PyMEs en Uruguay. Contame, ¿cómo se llama tu empresa y a qué se dedican?
+
+  USER: Clínica Veterinaria Patitas, en San José de Mayo  [nombre+dept]
+  ANA: Genial, ya tengo esa info. Para poder ayudarte mejor, ¿me podrías contar cuántos empleados tienen en la clínica y cuántos años llevan operando?
+
+  USER: 4 empleados, 8 años, facturamos 180 mil al mes  [empleados+antiguedad+facturacion]
+  ANA: Perfecto, gracias por compartir esos datos. Ahora, me gustaría saber cuáles son los desafíos o metas que tiene Clínica Veterinaria Patitas en este momento. ¿Hay algo específico en lo que necesiten apoyo o estén buscando mejorar?
+
+  USER: necesitamos capacitar al personal en cirugías especializadas  [need 1: capacitación]
+  ANA: Te recomiendo *Apoyos a Empresas*. Este programa es ideal para Clínica Veterinaria Patitas porque está dirigido a empresas que necesitan capacitación profesional y promueve la formación continua. *Beneficios*: - Subsidio máximo del 75% para microempresas, 65% para pequeñas, 55% para medianas y 30% para grandes. - Hasta 90.000 UI por año para instrumentos regulares. - Costos máximos reconocibles para capacitación: Consultor senior hasta 1.196 UI, Consultor experimentado hasta 43.061 UI, Consultor junior/Asistente hasta 1.914 UI, Consultor internacional hasta 1.435 UI. *Condiciones del postulante*: - Estar radicadas en el país. - No poseer de forma permanente fondos de presupuestos nacionales, fondos públicos y/o impuestos directos. - Postular formalmente a través de los procedimientos y formularios que INEFOP disponga. - Estar al día con obligaciones tributarias y seguridad social. - Presentar toda la documentación que INEFOP establezca y requiera. - Financiar la contrapartida de la empresa y aceptar las condiciones financieras de los aportes de INEFOP. - Firmar los contratos requeridos en los tiempos establecidos por INEFOP. - Entregar toda la información requerida por INEFOP para el seguimiento y cierre de las actividades apoyadas. - Presentar una persona responsable de la actividad frente al Instituto. - No estar en situación de incumplimiento con INEFOP en cualquiera de sus programas. *Cómo postularse*: Las empresas presentarán sus proyectos electrónicamente utilizando un formulario que INEFOP disponibilizará. El proceso de evaluación iniciará una vez finalizada la postulación. *Contacto*: www.inefop.org.uy ¿Tenes alguna pregunta sobre el programa o queres que envie tus datos para que te contacten?
+
+  VERIFY: 1. Primer programa: Apoyos a Empresas INEFOP (capacitación)
+
+  USER: mm no, eso lo hacemos por otro lado ya, lo que realmente necesitamos es digitalizar la clínica, historias clínicas electrónicas, turnos online  [DECLINE + new need: digitalización]
+  ANA: Te recomiendo *Apoyos a Empresas*. Este programa también es adecuado para apoyar la digitalización de la clínica, incluyendo historias clínicas electrónicas y turnos online. *Beneficios*: - Subsidio máximo del 75% para microempresas, 65% para pequeñas, 55% para medianas y 30% para grandes. - Hasta 90.000 UI por año para instrumentos regulares. - Costos máximos reconocibles para capacitación en digitalización y consultoría. *Condiciones del postulante*: - Estar radicadas en el país. - No poseer de forma permanente fondos de presupuestos nacionales, fondos públicos y/o impuestos directos. - Postular formalmente a través de los procedimientos y formularios que INEFOP disponga. - Estar al día con obligaciones tributarias y seguridad social. - Presentar toda la documentación que INEFOP establezca y requiera. - Financiar la contrapartida de la empresa y aceptar las condiciones financieras de los aportes de INEFOP. - Firmar los contratos requeridos en los tiempos establecidos por INEFOP. - Entregar toda la información requerida por INEFOP para el seguimiento y cierre de las actividades apoyadas. - Presentar una persona responsable de la actividad frente al Instituto. - No estar en situación de incumplimiento con INEFOP en cualquiera de sus programas. *Cómo postularse*: Las empresas presentarán sus proyectos electrónicamente utilizando un formulario que INEFOP disponibilizará. El proceso de evaluación iniciará una vez finalizada la postulación. *Contacto*: www.inefop.org.uy ¿Tenes alguna pregunta sobre el programa o queres que envie tus datos para que te contacten?
+
+  VERIFY: 2. Ana acepta rechazo y busca alternativa
+  VERIFY: 3. Segundo programa: Kits Digitales (digitalización)
+
+  USER: la asistencia técnica del kit incluye implementar software específico para veterinarias?  [follow-up: software específico]
+  ANA: No tengo esa información específica. Te recomiendo consultar directamente con INEFOP al contacto disponible en su página web: www.inefop.org.uy. ¿Queres que envie tus datos a INEFOP para que te contacten sobre esto?
+
+  VERIFY: 4. Respuesta sobre alcance de asistencia técnica
+
+  --- Lead Export Phase ---
+  USER: sí, me interesa, quiero que me contacten  [lead export intent]
+  ANA: Para poder enviar tus datos a INEFOP, necesito que me proporciones el RUT (12 dígitos) y un email de contacto. ¿Me los podés facilitar?
+
+  USER: razón social Clínica Veterinaria Patitas SRL, rut 218012349999  [razon+rut WITH TYPO]
+  ANA: Gracias por la info. Ahora, solo me falta el email de contacto. ¿Cuál es el email que te gustaría que use para que te contacten?
+
+  USER: perdón, el rut es 218012345678  [RUT CORRECTION]
+  ANA: Perfecto, ya tengo el RUT correcto. Ahora, por favor, ¿me puedes proporcionar el email de contacto para enviar tus datos a INEFOP?
+
+  USER: patitas.vet@gmail.com  [email]
+  ANA: ✅ ¡Listo! Envié tu información a INEFOP. 📋 Tu número de referencia es: LEAD-1770424337790-LT1GTR Un asesor te va a contactar pronto para ayudarte con la postulación al programa. ¿Hay algo más en lo que te pueda ayudar?
+
+  --- Session Lead Data Verification ---
+  PASS SESSION[razonSocial] = Clínica Veterinaria Patitas SRL
+  PASS SESSION[rut] = 218012345678
+  PASS SESSION[email] = patitas.vet@gmail.com
+  --- Airtable Leads Verification (phone: 9910000018) ---
+  PASS Lead record exists (1 records)
+  PASS Lead.RUT = 218012345678
+  PASS Lead.Email present
+  PASS Lead.LeadId = LEAD-1770424337790-LT1GTR
+  PASS Lead.Status = new
+  --- Airtable Companies Verification (phone: 9910000018) ---
+  FAIL No company record found for phone 9910000018
+  WARN No company found, cannot check matches
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+CHAT 19: Panadería Don Fermín — Salto [GRADUAL + deadlines]
+Profile: Panadería 2 años, 3 empleados, Salto, 5k/mes
+Expected: Semilla ANDE
+Follow-up: cierre convocatoria + tiempo evaluación
+Lead: Panadería Don Fermín / 216321098765 / donfermin.salto@gmail.com
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  USER: buenas tardes  [greeting]
+  ANA: ¡Hola! Soy Ana, tu asistente para encontrar programas de apoyo para PyMEs en Uruguay. Contame, ¿cómo se llama tu empresa y a qué se dedican?
+
+  USER: soy Fermín, tengo una panadería en Salto, Panadería Don Fermín  [nombre+dept]
+  ANA: ¡Genial, Fermín! Me encanta saber de tu panadería. Para poder ayudarte mejor, ¿podrías decirme cuántos años llevas operando con la panadería?
+
+  USER: somos 3  [empleados]
+  ANA: Perfecto, ya tengo esa info. ¿Me podrías dar la facturación anual aproximada? No es obligatorio, pero nos ayuda a encontrar programas más adecuados.
+
+  USER: 2 años  [antiguedad]
+  ANA: Gracias por la aclaración, Fermín. Solo me falta un dato más: ¿me podés dar la facturación anual aproximada? No es obligatorio, pero sería útil para encontrar programas que se ajusten mejor a tus necesidades.
+
+  USER: 55 mil por mes facturo  [facturacion]
+  ANA: ¡Perfecto! Entonces, tu facturación anual sería aproximadamente $660K. Ahora que tengo toda la información, contame, ¿cuáles son los desafíos o metas que estás enfrentando con Panadería Don Fermín?
+
+  USER: necesito plata para comprar un horno nuevo y una amasadora industrial  [need: financiamiento equipamiento]
+  ANA: Lo siento, hubo un error. ¿Podés intentar de nuevo?
+
+  VERIFY: 1. Programa: Semilla ANDE
+
+  USER: cuándo cierra la convocatoria? estoy a tiempo todavía?  [follow-up 1: fecha cierre]
+  ANA: La modalidad del programa *Semilla ANDE 2025* es de ventanilla abierta, con cierres periódicos. Sin embargo, el cronograma de cierres se informa con anticipación en la web y medios de comunicación de ANDE. Te recomiendo que revises su sitio web o me consultes para más detalles. Además, podés formular consultas a semilla@ande.org.uy hasta 5 días hábiles antes de cada cierre. ¿Querés que envíe tus datos a ANDE para que te contacten sobre esto?
+
+  USER: y una vez que postulo, cuánto demoran en evaluar y darme una respuesta?  [follow-up 2: tiempo evaluación]
+  ANA: Una vez que presentás la postulación, el Comité de Evaluación evaluará tu propuesta y enviará su sugerencia al Directorio de ANDE. Ellos emitirán la resolución final en función de estas sugerencias. El tiempo específico de evaluación no está detallado, pero es recomendable estar atento a la comunicación de ANDE. ¿Te gustaría que envíe tus datos a ANDE para que te contacten sobre esto?
+
+  VERIFY: 2. Fecha de cierre de convocatoria (de docs o structured data)
+  VERIFY: 3. Tiempo de evaluación
+
+  --- Lead Export Phase ---
+  USER: sí, me interesa, quiero que me contacten  [lead export intent]
+  ANA: Perfecto, para enviar tus datos a ANDE, necesitaría que me proporciones tu RUT (12 dígitos) y un email de contacto. ¿Podés darme esa información?
+
+  USER: Panadería Don Fermín  [razon social]
+  ANA: Necesito el RUT (12 dígitos) y un email de contacto para poder enviar tus datos a ANDE. ¿Podés proporcionármelos, por favor?
+
+  USER: 216321098765  [RUT]
+  ANA: ¡Gracias! Ahora solo me falta un email de contacto. ¿Cuál es el que te gustaría que utilice para enviar tus datos a ANDE?
+
+  USER: donfermin.salto@gmail.com  [email]
+  ANA: ✅ ¡Listo! Envié tu información a ANDE. 📋 Tu número de referencia es: LEAD-1770424569845-Z1W7AJ Un asesor te va a contactar pronto para ayudarte con la postulación al programa. ¿Hay algo más en lo que te pueda ayudar?
+
+  --- Session Lead Data Verification ---
+  FAIL SESSION[razonSocial] is empty or not set
+  PASS SESSION[rut] = 216321098765
+  PASS SESSION[email] = donfermin.salto@gmail.com
+  --- Airtable Leads Verification (phone: 9910000019) ---
+  PASS Lead record exists (1 records)
+  PASS Lead.RUT = 216321098765
+  PASS Lead.Email present
+  PASS Lead.LeadId = LEAD-1770424569845-Z1W7AJ
+  PASS Lead.Status = new
+  --- Airtable Companies Verification (phone: 9910000019) ---
+  FAIL No company record found for phone 9910000019
+  WARN No company found, cannot check matches
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+CHAT 20: ReciclAR Uruguay — Montevideo [DUMP + circular]
+Profile: Reciclaje industrial 5 años, 12 empleados, Montevideo, 00k/mes
+Expected: Oportunidades Circulares
+Follow-up: documentos + otro proyecto ANDE simultáneo
+Lead: ReciclAR Uruguay SA / 210987654321 / info@reciclar.com.uy
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  USER: buen día, somos ReciclAR Uruguay, nos dedicamos al reciclaje industrial de plásticos y cartón en Montevideo, tenemos 12 empleados, 5 años operando y facturamos unos 600 mil pesos al mes  [DUMP: perfil completo]
+  ANA: ¡Genial! Cuánto me alegra conocer más sobre ReciclAR Uruguay. ¿Cuáles son los desafíos o metas que están enfrentando actualmente en su camino hacia el crecimiento y desarrollo?
+
+  USER: queremos implementar un proceso de economía circular para revalorizar los residuos plásticos y convertirlos en materia prima para otras industrias, es un proyecto de bioeconomía  [need: economía circular]
+  ANA: Te recomiendo *Oportunidades Circulares*. Este programa es ideal para ReciclAR Uruguay porque se alinea perfectamente con sus necesidades de sostenibilidad y economía circular, ofreciendo co-financiamiento significativo que puede ayudar a implementar su proyecto de revalorización de residuos plásticos. *Beneficios*: - Co-financiamiento de hasta el 70% del proyecto. - Monto máximo de $1.600.000. - Contraparte en dinero del 30% del monto total del proyecto. *Condiciones del postulante*: - Micro, pequeñas y medianas empresas (MiPymes) con fines de lucro. - Domicilio permanente en Uruguay. - Estar al día con obligaciones fiscales. - Estar libres de embargos. - Contar con al menos una persona dependiente. - Ventas superiores a UI 305.000 en el último año (sin impuestos). - No ser facilitadores o consultores en cualquier instrumento de ANDE durante la vinculación contractual. - No ser proveedores de ANDE durante la vinculación contractual. - No estar ejecutando otro proyecto financiado por ANDE o el CTBC. - No ocupar cargos electivos, ser miembros de Directorios de Entes Autónomos, Servicios Descentralizados o Personas Públicas no Estatales, o asesores directos de estos. - No estar recibiendo apoyo económico no reembolsable de ANDE. *Cómo postularse*: La postulación deberá realizarse a través del sistema de postulación de ANDE: [portal.ande.org.uy](https://portal.ande.org.uy/). Completar el formulario de postulación que incluye varios ítems detallados. *Contacto*: oportunidadescirculares@ande.org.uy ¿Tenes alguna pregunta sobre el programa o queres que envie tus datos para que te contacten?
+
+  VERIFY: 1. All entities extracted from dump
+  VERIFY: 2. Programa: Oportunidades Circulares
+  VERIFY: 3. Need: SOSTENIBILIDAD / economía circular
+
+  USER: qué documentos necesito presentar para postular?  [follow-up 1: documentos]
+  ANA: Para postularte al programa *Oportunidades Circulares*, necesitarás presentar la siguiente documentación: 1. Completar el formulario de postulación en el sistema de ANDE. 2. Completar la calculadora de chequeo circular. 3. Comprobantes de estar al día con obligaciones tributarias (BPS-DGI). 4. Tarjeta de RUT (Formularios 6351 y 6361 de DGI). 5. Nómina del último mes de BPS. 6. Estados contables del último ejercicio finalizado. 7. Si aplica, balance y Declaración Jurada de IRAE del último ejercicio cerrado. Además, deberás incluir: - Breve caracterización del sector o actividad. - Identificación de problemas u oportunidades a abordar. - Objetivos y plan de trabajo detallado. - Identificación de la propuesta técnica y metodológica. - Estrategia de generación de valor y comercialización. - Descripción del impacto económico y ambiental esperado. - Antecedentes de las entidades participantes. - Análisis de riesgos del proyecto y su mitigación. ¿Tenes alguna otra pregunta o queres que envie tus datos para que te contacten?
+
+  USER: y si ya tengo otro proyecto con ANDE en marcha, puedo postular a este también?  [follow-up 2: simultaneidad]
+  ANA: No, no podrás postularte al programa *Oportunidades Circulares* si ya estás ejecutando otro proyecto financiado por ANDE o el CTBC. Esta condición es parte de las reglas del programa para asegurar que los recursos se distribuyan adecuadamente entre los postulantes. ¿Tenes alguna otra pregunta sobre el programa o queres que envie tus datos para que te contacten?
+
+  VERIFY: 4. Lista de documentos del programa (de docs oficiales)
+  VERIFY: 5. Info sobre simultaneidad de proyectos ANDE
+
+  --- Lead Export Phase ---
+  USER: sí, me interesa, quiero que me contacten  [lead export intent]
+  ANA: Perfecto. Para poder enviar tus datos a ANDE y que te contacten, necesito que me proporciones tu RUT (12 dígitos) y un email de contacto. ¿Podés compartirme esa información?
+
+  USER: la razón social es ReciclAR Uruguay SA, el RUT es 210987654321 y el mail info@reciclar.com.uy  [lead data ALL AT ONCE]
+  ANA: Gracias por la información. Voy a enviar tus datos a ANDE para que te contacten sobre el programa *Oportunidades Circulares*. Recapitulando: - Razón social: ReciclAR Uruguay SA - RUT: 210987654321 - Email: info@reciclar.com.uy Esto es lo que voy a enviar. ¡Te mantendrán informado! Si necesitas algo más, no dudes en decírmelo.
+
+  --- Session Lead Data Verification ---
+  PASS SESSION[razonSocial] = ReciclAR Uruguay SA
+  PASS SESSION[rut] = 210987654321
+  PASS SESSION[email] = info@reciclar.com.uy
+  --- Airtable Leads Verification (phone: 9910000020) ---
+  FAIL No lead record found for phone 9910000020
+  --- Airtable Companies Verification (phone: 9910000020) ---
+  FAIL No company record found for phone 9910000020
+  WARN No company found, cannot check matches
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+╔══════════════════════════════════════════════════════════════════════════╗
+║                     COMPREHENSIVE TEST SUMMARY                         ║
+╚══════════════════════════════════════════════════════════════════════════╝
+
+  Total chats executed: 5
+  Automated checks: PASS=32  FAIL=9  WARN=5
+  Results saved to: /tmp/ana-e2e-comprehensive-20260206-212400.log
+
+  CHAT INDEX:
+   1. Carnicería Don Pepe — Tacuarembó (DUMP/voice) → Apoyos a Empresas
+   2. UruTech Labs — Montevideo (GRADUAL/typo) → Herramientas Innovación
+   3. Coop. Los Ceibos — Soriano (MIXED/slang) → Redes Empresariales
+   4. Peluquería Estilo — Maldonado (CHAOTIC/confused) → Kits Digitales
+   5. Carpintería El Roble — Paysandú (GRADUAL/change mind) → Impl. Innovación
+   6. Bodega Santa Rosa — Canelones (MIXED) → Oport. Circulares
+   7. Food Truck La Rueda — Flores (MINIMAL/pre-biz) → VIN
+   8. LimpiaMax — Artigas (DUMP/brief) → Apoyos a Empresas
+   9. Imprenta Sarandi — Durazno (GRADUAL/knows program) → Kits Digitales
+  10. Granja Avícola — Florida (CHAOTIC/typos) → Apoyos a Empresas
+  11. Transporte Ruta 5 — Rivera (MIXED/multiline) → Apoyos a Empresas
+  12. Boutique Mar y Sol — Rocha (GRADUAL/seasonal) → Kits Digitales
+  13. EcoConsult UY — Colonia (GRADUAL/wants ANII) → Emprend. Innovadores
+  14. Herrería Fierro — Lavalleja (CHAOTIC/chatty) → Semilla ANDE
+  15. Cervecería Río Negro — Río Negro (MIXED/6 months) → Semilla ANDE
+  16. DevHouse UY — Treinta y Tres (DUMP/RUNAEV) → Asist. Técnica RUNAEV
+  17. Vivero Los Aromos — Cerro Largo (GRADUAL/expansion) → Redes Empresariales
+  18. Clínica Vet Patitas — San José (MIXED/decline+re-search) → Kits Digitales
+  19. Panadería Don Fermín — Salto (GRADUAL/deadlines) → Semilla ANDE
+  20. ReciclAR Uruguay — Montevideo (DUMP/circular) → Oport. Circulares
+
+  DEPARTMENTS COVERED (20/20):
+   Tacuarembó, Montevideo, Soriano, Maldonado, Paysandú,
+   Canelones, Flores, Artigas, Durazno, Florida,
+   Rivera, Rocha, Colonia, Lavalleja, Río Negro,
+   Treinta y Tres, Cerro Largo, San José, Salto, Montevideo
+
+  INPUT STYLES COVERED:
+   DUMP (voice-to-text): Chats 1, 8, 16, 20
+   GRADUAL (one-by-one): Chats 2, 9, 10, 12, 13, 17, 19
+   MIXED (combined+separate): Chats 3, 5, 6, 11, 15, 18
+   CHAOTIC (typos/corrections): Chats 4, 10, 14
+   MINIMAL (brief): Chat 7
+
+  PROGRAMS TESTED:
+   ANDE Semilla: Chats 14, 15, 19
+   ANDE Kits Digitales: Chats 4, 9, 12, 18
+   ANDE Redes Empresariales: Chats 3, 17
+   ANDE Oportunidades Circulares: Chats 6, 20
+   ANDE VIN: Chat 7
+   ANII Herramientas Innovación: Chat 2
+   ANII Emprendimientos Innovadores: Chat 13
+   ANII Implementación Innovación: Chat 5
+   INEFOP Apoyos a Empresas: Chats 1, 8, 10, 11
+   ANDE Asistencia Técnica RUNAEV: Chat 16
+   Decline + Re-search: Chat 18
+
+  LEAD EXPORT STYLES:
+   all_at_once: Chats 1, 6, 8, 15, 20
+   one_by_one: Chats 2, 4, 7, 10, 12, 17, 19
+   mixed: Chats 3, 5, 9, 11, 13, 16
+   typo_correct: Chats 14, 18
+
+  VERIFICATION CHECKLIST:
+
+  Per Chat (all 20):
+    [ ] Correct program recommended
+    [ ] Follow-up answered from real data (not hallucinated)
+    [ ] Lead export triggered (LEAD-XXXX ref generated)
+    [ ] Session has: razonSocial, rut, email
+    [ ] Airtable Leads: record with correct data
+    [ ] Airtable Companies: record with correct data
+    [ ] Airtable Matches: at least 1 match record
+
+  ANDE Guardrails:
+    [ ] No invented programs or amounts
+    [ ] No promises of approval
+    [ ] Uruguayan voseo in all responses
+    [ ] Professional tone maintained
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+To generate clean results file:
+  sed 's/\[[0-9;]*m//g' /tmp/ana-e2e-comprehensive-20260206-212400.log > docs/test-e2e-comprehensive-results.txt
+
